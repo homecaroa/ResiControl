@@ -2,11 +2,20 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { DateKey, NewTask, Task, TaskEdit, TaskStatus } from '../domain/types';
 import { newId } from '../lib/id';
 import { todayKey } from '../lib/dates';
-import { persistDiff, type DataRepository } from './repository';
+import { requestPersistentStorage } from './dexieRepository';
+import { createMemoryRepository, persistDiff, type DataRepository } from './repository';
 import { emptyState, reducer, type AppState } from './state';
+
+/** device: se guarda en el móvil. memory: el navegador no deja guardar; se pierde al cerrar. */
+export type StorageMode = DataRepository['kind'];
 
 interface DataContextValue {
   ready: boolean;
+  storage: StorageMode;
+  /** El navegador se compromete a no borrar los datos para liberar espacio (null: aún no se sabe). */
+  storageProtected: boolean | null;
+  /** Falló alguna escritura: lo último puede no estar guardado. */
+  saveError: boolean;
   /** Fecha actual en España; cambia sola al pasar la medianoche ("Hechas hoy", vencidas). */
   today: DateKey;
   tasks: readonly Task[];
@@ -19,6 +28,8 @@ interface DataContextValue {
   editTask(id: string, edit: TaskEdit): void;
   deleteTask(id: string): void;
   saveNote(residenceId: string, text: string): void;
+  /** Sustituye todos los datos por los de una copia ya validada. */
+  replaceAll(state: AppState): Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -47,15 +58,35 @@ export function DataProvider({ repository, children }: { repository: DataReposit
   const [state, dispatch] = useReducer(reducer, emptyState);
   const today = useToday();
   const persisted = useRef<AppState | null>(null);
+  const repo = useRef(repository);
+  const [storage, setStorage] = useState<StorageMode>(repository.kind);
+  const [storageProtected, setStorageProtected] = useState<boolean | null>(null);
+  const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    void repository.load().then((loaded) => {
+    const start = (loaded: AppState) => {
       if (cancelled) return;
       persisted.current = loaded;
       dispatch({ type: 'load', state: loaded });
       setReady(true);
-    });
+    };
+    repo.current = repository;
+    repository
+      .load()
+      .then((loaded) => {
+        start(loaded);
+        if (repository.kind !== 'device') return setStorageProtected(false);
+        void requestPersistentStorage().then((ok) => !cancelled && setStorageProtected(ok));
+      })
+      .catch((err: unknown) => {
+        // Sin IndexedDB (navegación privada estricta, iframe aislado…): se sigue en memoria y se avisa.
+        console.warn('No se puede guardar en este navegador; se usa memoria.', err);
+        repo.current = createMemoryRepository();
+        setStorage('memory');
+        setStorageProtected(false);
+        start({ tasks: [], notes: {} });
+      });
     return () => {
       cancelled = true;
     };
@@ -64,9 +95,19 @@ export function DataProvider({ repository, children }: { repository: DataReposit
   // Persistencia: escribe solo las diferencias respecto a lo último guardado.
   useEffect(() => {
     if (!ready || !persisted.current || persisted.current === state) return;
-    persistDiff(persisted.current, state, repository);
+    persistDiff(persisted.current, state, repo.current).catch((err: unknown) => {
+      console.error('Error al guardar', err);
+      setSaveError(true);
+    });
     persisted.current = state;
-  }, [ready, state, repository]);
+  }, [ready, state]);
+
+  const replaceAll = useCallback(async (next: AppState) => {
+    await repo.current.replaceAll(next); // si falla, no se toca lo que hay en pantalla
+    persisted.current = next;
+    dispatch({ type: 'load', state: next });
+    setSaveError(false);
+  }, []);
 
   const tasksRef = useRef(state.tasks);
   tasksRef.current = state.tasks;
@@ -92,6 +133,9 @@ export function DataProvider({ repository, children }: { repository: DataReposit
   const value = useMemo<DataContextValue>(
     () => ({
       ready,
+      storage,
+      storageProtected,
+      saveError,
       today,
       tasks: state.tasks,
       notes: state.notes,
@@ -101,11 +145,14 @@ export function DataProvider({ repository, children }: { repository: DataReposit
       editTask,
       deleteTask,
       saveNote,
+      replaceAll,
     }),
-    [ready, today, state, addTask, toggleTask, setStatus, editTask, deleteTask, saveNote],
+    [ready, storage, storageProtected, saveError, today, state, addTask, toggleTask, setStatus, editTask, deleteTask, saveNote, replaceAll],
   );
 
-  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+  // No se muestra nada hasta tener los datos: así nada se edita antes de cargar
+  // (la carga lo pisaría) y las notas arrancan con su texto guardado. Tarda milisegundos.
+  return <DataContext.Provider value={value}>{ready ? children : null}</DataContext.Provider>;
 }
 
 export function useData(): DataContextValue {

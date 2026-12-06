@@ -1,24 +1,20 @@
-import { Info } from 'lucide-react';
+import { HardDriveDownload, Info } from 'lucide-react';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { PageHeader } from '../components/PageHeader';
 import { ResidenceBadge } from '../components/ResidenceBadge';
 import { Section } from '../components/Section';
 import { CATEGORIES } from '../data/categories';
 import { RESIDENCES } from '../data/residences';
+import { BackupSection } from '../features/backup/BackupSection';
+import { useData } from '../store/DataContext';
 
 export function SettingsPage() {
   return (
     <>
       <PageHeader title="Configuración" back hideSettings />
       <main className="flex flex-col gap-7 px-5">
-        <div className="flex gap-3 rounded-3xl bg-amber-50 p-4 text-sm text-amber-900 animate-fade-up">
-          <Info className="size-5 shrink-0" />
-          <p>
-            <strong>Versión preliminar.</strong> Las tareas y las notas se guardan solo mientras la
-            aplicación está abierta: al cerrarla se pierden. El guardado permanente en el dispositivo llegará en una
-            próxima versión.
-          </p>
-        </div>
+        <StorageStatus />
+        <BackupSection />
 
         <Section title="Residencias">
           <ul className="flex flex-col gap-2">
@@ -46,5 +42,31 @@ export function SettingsPage() {
         <p className="pb-4 text-center text-xs text-muted">ResiControl · v{__APP_VERSION__}</p>
       </main>
     </>
+  );
+}
+
+function StorageStatus() {
+  const { storage, storageProtected } = useData();
+  if (storage === 'memory') {
+    return (
+      <div className="flex gap-3 rounded-3xl bg-amber-50 p-4 text-sm text-amber-900 animate-fade-up">
+        <Info className="size-5 shrink-0" />
+        <p>
+          <strong>Este navegador no permite guardar.</strong> Las tareas y notas se pierden al cerrar la app. Ábrela
+          desde Chrome (sin modo incógnito) o instálala en el móvil.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex gap-3 rounded-3xl bg-emerald-50 p-4 text-sm text-emerald-900 animate-fade-up">
+      <HardDriveDownload className="size-5 shrink-0" />
+      <p>
+        <strong>Las tareas y notas se guardan en este móvil</strong>, sin conexión y sin enviarse a ningún sitio.
+        {storageProtected === false &&
+          ' El navegador aún no garantiza conservarlas si se queda sin espacio: instalar la app ayuda.'}{' '}
+        Se pierden si borras los datos de Chrome o desinstalas la app: haz copias de seguridad.
+      </p>
+    </div>
   );
 }

@@ -35,8 +35,8 @@ Las rutas son relativas (`base: './'`, `start_url`/`scope` `./`), así que funci
 de repositorio. Con HashRouter no hace falta el truco del `404.html`. Verificado sirviendo `dist/` bajo
 `/resicontrol/`: e2e completo, service worker con ámbito correcto y arranque sin conexión.
 
-**Importante:** hasta la Fase 4 (Dexie) los datos siguen en memoria y se pierden al cerrar la app. La
-caché del service worker guarda la app, no las tareas.
+Las tareas se guardan en el propio móvil (IndexedDB), no en GitHub: la caché del service worker guarda
+la app, y la base de datos local guarda las tareas. Cada dispositivo tiene sus propios datos.
 
 ## Estructura
 
@@ -46,8 +46,11 @@ src/
   data/                   Catálogos fijos: 9 residencias (color + código) y 7 categorías (icono)
   domain/taskOps.ts       Estados, historial y edición de tareas (puro)
   store/state.ts          Reducer puro de la app
-  store/repository.ts     Contrato de persistencia (async, granular) + implementación en memoria
-  store/DataContext.tsx   Estado, reloj ("hoy" en España), generación y persistencia por diferencias
+  store/repository.ts     Contrato de persistencia (async, granular) + implementación en memoria (respaldo)
+  store/dexieRepository.ts Implementación en IndexedDB (Dexie) + petición de almacenamiento persistente
+  store/backup.ts         Formato y validación de la copia de seguridad (JSON versionado)
+  store/DataContext.tsx   Estado, reloj ("hoy" en España), carga y persistencia por diferencias
+  features/backup/        Exportar / restaurar copia (Configuración)
   features/task-forms/    Hojas de alta y edición de tarea (useTaskForms)
   components/             Componentes reutilizables (TaskItem, BottomSheet, BottomNav, Fab...)
   pages/                  Inicio, Residencias, Ficha, Todo pendiente, Configuración
@@ -56,8 +59,7 @@ src/
 
 ## Decisiones (Fase 1)
 
-- **Persistencia en memoria.** Los datos se pierden al cerrar la app (se avisa en Configuración).
-  `DataRepository` es asíncrono para sustituirlo por Dexie/IndexedDB (Fase 4) sin tocar la UI.
+- **`DataRepository` asíncrono y granular**, para cambiar el almacenamiento sin tocar la UI (ver Fase 4).
 - **HashRouter**: funciona en cualquier hosting estático sin reglas de reescritura.
 - **Fechas como `YYYY-MM-DD` en hora local** (no `toISOString`, que cambia de día de noche).
 - **Colores**: cada residencia tiene `soft` (fondo), `strong` (acento) e `ink` (texto). El blanco sobre
@@ -84,5 +86,22 @@ src/
 - **Fechas:** "hoy" se calcula en `Europe/Madrid` aunque el dispositivo tenga otra zona; la aritmética
   usa claves `YYYY-MM-DD` en UTC puro (sin problemas de horario de verano). El cambio de día se detecta
   cada 30 s y al volver a la app.
-- **Persistencia:** sigue en memoria (Fase 4: Dexie). `persistDiff` escribe solo lo que cambia, para que
-  el repositorio Dexie sea un reemplazo directo.
+- **Persistencia:** ver Fase 4.
+
+## Decisiones (Fase 4: guardado en el dispositivo)
+
+- **Un solo usuario, sin servidor** (decisión del usuario). Las tareas y notas se guardan en IndexedDB
+  mediante Dexie (BD `resicontrol`, v1: `tasks` por `id`, `notes` por `residenceId`). No salen del móvil.
+  Para cambiar el esquema: añadir `version(2)` con `.upgrade()`; nunca modificar la v1.
+- **Escritura por diferencias** (`persistDiff`): solo lo que cambia, en el orden en que ocurre.
+  Si una escritura falla, aparece un aviso rojo permanente que recomienda exportar una copia.
+- **La UI no se muestra hasta cargar** (milisegundos): evita editar antes de la carga y que las notas
+  arranquen vacías.
+- **Si el navegador no permite IndexedDB** (incógnito estricto, iframes aislados) la app funciona en
+  memoria y lo avisa. El build de artifact usa memoria directamente.
+- **Almacenamiento persistente:** se pide `navigator.storage.persist()` para que Chrome no borre los datos
+  al quedarse sin espacio. No es una garantía absoluta.
+- **Copia de seguridad** (Configuración): exporta un JSON versionado (`format`, `version`) y lo restaura
+  tras validarlo campo a campo (residencias/categorías conocidas, estados, fechas, ids únicos) y tras
+  confirmación explícita. Restaurar **sustituye** todo, en una transacción: si falla, no cambia nada.
+  Es la única protección si se borran los datos de Chrome o se cambia de móvil.

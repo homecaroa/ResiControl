@@ -2,21 +2,26 @@ import type { Task } from '../domain/types';
 import type { AppState } from './state';
 
 /**
- * Contrato de persistencia. Asíncrono y granular a propósito: la Fase 4 lo
- * implementará con IndexedDB (Dexie) sin tocar la UI ni el reducer.
+ * Contrato de persistencia. Asíncrono y granular: la UI y el reducer no saben
+ * si los datos van a IndexedDB (Dexie) o a memoria.
  */
 export interface DataRepository {
+  /** device: queda guardado en el móvil. memory: se pierde al cerrar la app. */
+  readonly kind: 'device' | 'memory';
   load(): Promise<AppState>;
   putTask(task: Task): Promise<void>;
   deleteTask(id: string): Promise<void>;
   putNote(residenceId: string, text: string): Promise<void>;
+  /** Sustituye todos los datos (restaurar copia de seguridad). Atómico en Dexie. */
+  replaceAll(state: AppState): Promise<void>;
 }
 
-/** Fases 1–3: los datos viven solo mientras la app está abierta. */
+/** Respaldo si el navegador no permite guardar (p. ej. visor de artifacts): los datos viven mientras la app está abierta. */
 export function createMemoryRepository(): DataRepository {
   const tasks = new Map<string, Task>();
   const notes = new Map<string, string>();
   return {
+    kind: 'memory',
     load: async () => ({
       tasks: [...tasks.values()],
       notes: Object.fromEntries(notes),
@@ -24,27 +29,31 @@ export function createMemoryRepository(): DataRepository {
     putTask: async (t) => void tasks.set(t.id, t),
     deleteTask: async (id) => void tasks.delete(id),
     putNote: async (id, text) => void notes.set(id, text),
+    replaceAll: async (s) => {
+      tasks.clear();
+      notes.clear();
+      for (const t of s.tasks) tasks.set(t.id, t);
+      for (const [k, v] of Object.entries(s.notes)) notes.set(k, v);
+    },
   };
 }
 
-/** Escribe solo lo que cambió entre dos estados (comparando por referencia). */
-export function persistDiff(prev: AppState, next: AppState, repo: DataRepository): void {
-  if (prev.tasks !== next.tasks) diff(prev.tasks, next.tasks, repo.putTask, repo.deleteTask);
+/**
+ * Escribe solo lo que cambió entre dos estados (comparando por referencia).
+ * Rechaza si alguna escritura falla, para poder avisar al usuario.
+ */
+export async function persistDiff(prev: AppState, next: AppState, repo: DataRepository): Promise<void> {
+  const ops: Promise<void>[] = [];
+  if (prev.tasks !== next.tasks) {
+    const before = new Map(prev.tasks.map((t) => [t.id, t]));
+    for (const t of next.tasks) {
+      if (before.get(t.id) !== t) ops.push(repo.putTask(t));
+      before.delete(t.id);
+    }
+    for (const id of before.keys()) ops.push(repo.deleteTask(id));
+  }
   if (prev.notes !== next.notes) {
-    for (const [k, v] of Object.entries(next.notes)) if (prev.notes[k] !== v) void repo.putNote(k, v);
+    for (const [k, v] of Object.entries(next.notes)) if (prev.notes[k] !== v) ops.push(repo.putNote(k, v));
   }
-}
-
-function diff<T extends { id: string }>(
-  prev: readonly T[],
-  next: readonly T[],
-  put: (x: T) => Promise<void>,
-  del: (id: string) => Promise<void>,
-) {
-  const before = new Map(prev.map((x) => [x.id, x]));
-  for (const x of next) {
-    if (before.get(x.id) !== x) void put(x);
-    before.delete(x.id);
-  }
-  for (const id of before.keys()) void del(id);
+  await Promise.all(ops);
 }

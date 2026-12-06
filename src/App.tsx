@@ -9,13 +9,17 @@ import { ResidenceDetailPage } from './pages/ResidenceDetailPage';
 import { ResidencesPage } from './pages/ResidencesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DataProvider } from './store/DataContext';
+import { createDexieRepository } from './store/dexieRepository';
 import { createMemoryRepository } from './store/repository';
 
 const Router = import.meta.env.MODE === 'artifact' ? MemoryRouter : HashRouter;
 
 export function App() {
-  // FASE 1: repositorio en memoria. Fase 2: sustituir por el repositorio Dexie.
-  const [repository] = useState(createMemoryRepository);
+  // Datos guardados en el dispositivo (IndexedDB). El visor de artifacts no permite
+  // guardar: ahí se usa memoria directamente.
+  const [repository] = useState(() =>
+    import.meta.env.MODE === 'artifact' ? createMemoryRepository() : createDexieRepository(),
+  );
 
   return (
     <DataProvider repository={repository}>
