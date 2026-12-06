@@ -1,3 +1,4 @@
+import { pruneHistory } from '../domain/retention';
 import { applyEdit, createTask, withStatus } from '../domain/taskOps';
 import type { DateKey, NewTask, Task, TaskEdit, TaskStatus } from '../domain/types';
 
@@ -18,7 +19,9 @@ export type Action =
   | { type: 'setStatus'; id: string; status: TaskStatus; now: string }
   | { type: 'editTask'; id: string; edit: TaskEdit; now: string }
   | { type: 'deleteTask'; id: string }
-  | { type: 'saveNote'; residenceId: string; text: string };
+  | { type: 'saveNote'; residenceId: string; text: string }
+  /** Borra el historial de más de un mes (ver domain/retention). */
+  | { type: 'pruneHistory'; today: DateKey };
 
 const mapTask = (s: AppState, id: string, fn: (t: Task) => Task): AppState => ({
   ...s,
@@ -40,5 +43,9 @@ export function reducer(s: AppState, a: Action): AppState {
       return { ...s, tasks: s.tasks.filter((t) => t.id !== a.id) };
     case 'saveNote':
       return { ...s, notes: { ...s.notes, [a.residenceId]: a.text } };
+    case 'pruneHistory': {
+      const tasks = pruneHistory(s.tasks, a.today);
+      return tasks === s.tasks ? s : { ...s, tasks };
+    }
   }
 }

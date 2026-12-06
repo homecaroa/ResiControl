@@ -185,6 +185,24 @@ async function until(fn, expected) {
   await go('pendiente');
   await page.screenshot({ path: `${SHOTS}/43-pendiente.png`, fullPage: true });
 
+  // ---------- 6b. Historial de un mes ----------
+  // Terminadas el viernes 4-dic: Bolsas diarias (Sacramento, completada) e Insulina y tiras (El Pilar, cancelada).
+  // Dos saltos: uno solo de 27 días desborda el reloj simulado (límite de 32 bits ≈ 24,8 días).
+  await page.clock.fastForward(14 * 86_400_000);
+  await page.clock.fastForward(13 * 86_400_000); // lunes 7-dic + 27 días → domingo 3-ene (día 30)
+  await go('');
+  ok(await until(() => page.locator('header p').first().innerText().then((t) => /3 de enero/.test(t)), true), 'reloj: 3 de enero');
+  await go('residencias/sacramento');
+  ok(await until(() => page.getByRole('button', { name: /Mostrar historial \(1\)/ }).count(), 1), 'día 30: la completada sigue en el historial');
+  await page.getByRole('button', { name: /Mostrar historial/ }).click();
+  ok(await page.getByText('Las tareas terminadas se conservan 30 días.').count() === 1, 'el historial indica que se conserva 30 días');
+  await page.clock.fastForward('24:00:00'); // → 4-ene (día 31)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  ok(await until(() => page.getByRole('button', { name: /historial/ }).count(), 0), 'día 31: la completada se borra sola');
+  ok(await until(() => taskRows(today(), /^Pañales/), 1), 'la pendiente de hace un mes NO se borra');
+  await go('residencias/el-pilar');
+  ok(await until(() => page.getByText('Insulina y tiras').count(), 0), 'día 31: la cancelada también se borra');
+
   // ---------- 7. Móvil pequeño, rutas, PWA ----------
   await page.setViewportSize({ width: 360, height: 640 });
   for (const r of ['residencias/sacramento', 'residencias', 'pendiente', 'ajustes', '']) { await go(r); await noOverflow(`360px /${r}`); }

@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { HISTORY_DAYS } from '../domain/retention';
 import type { Task } from '../domain/types';
 import { EmptyState } from './EmptyState';
 import { TaskList } from './TaskItem';
@@ -37,7 +38,12 @@ export function TaskGroup({
             <ChevronDown className={`size-4 transition ${showDone ? 'rotate-180' : ''}`} />
             {showDone ? 'Ocultar' : 'Mostrar'} historial ({completed.length})
           </button>
-          {showDone && <TaskList tasks={completed} showResidence={showResidence} />}
+          {showDone && (
+            <>
+              <TaskList tasks={completed} showResidence={showResidence} />
+              <p className="px-1 text-xs text-muted">Las tareas terminadas se conservan {HISTORY_DAYS} días.</p>
+            </>
+          )}
         </>
       )}
     </div>

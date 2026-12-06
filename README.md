@@ -45,6 +45,7 @@ src/
   domain/types.ts         Modelo: Residence, Category, Task (solo del día en que se crea)
   data/                   Catálogos fijos: 9 residencias (color + código) y 7 categorías (icono)
   domain/taskOps.ts       Estados, historial y edición de tareas (puro)
+  domain/retention.ts     Historial de un mes: qué tareas terminadas caducan (puro)
   store/state.ts          Reducer puro de la app
   store/repository.ts     Contrato de persistencia (async, granular) + implementación en memoria (respaldo)
   store/dexieRepository.ts Implementación en IndexedDB (Dexie) + petición de almacenamiento persistente
@@ -105,3 +106,7 @@ src/
   tras validarlo campo a campo (residencias/categorías conocidas, estados, fechas, ids únicos) y tras
   confirmación explícita. Restaurar **sustituye** todo, en una transacción: si falla, no cambia nada.
   Es la única protección si se borran los datos de Chrome o se cambia de móvil.
+- **Historial de un mes** (decisión del usuario, `domain/retention.ts`): las tareas completadas o
+  canceladas se borran solas cuando su último cambio de estado fue hace más de 30 días (cerrada el día D:
+  visible hasta D+30). Editar una tarea cerrada no alarga su vida. Las **pendientes no se borran nunca**.
+  La limpieza se hace al abrir la app, al cambiar de día y al restaurar una copia.

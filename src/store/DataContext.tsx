@@ -102,10 +102,17 @@ export function DataProvider({ repository, children }: { repository: DataReposit
     persisted.current = state;
   }, [ready, state]);
 
+  // Historial de un mes: se limpia al abrir la app y al cambiar de día. El borrado
+  // se guarda como cualquier otro cambio (persistDiff).
+  useEffect(() => {
+    if (ready) dispatch({ type: 'pruneHistory', today });
+  }, [ready, today]);
+
   const replaceAll = useCallback(async (next: AppState) => {
     await repo.current.replaceAll(next); // si falla, no se toca lo que hay en pantalla
     persisted.current = next;
     dispatch({ type: 'load', state: next });
+    dispatch({ type: 'pruneHistory', today: todayKey() }); // una copia antigua también respeta el mes
     setSaveError(false);
   }, []);
 

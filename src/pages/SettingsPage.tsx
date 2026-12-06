@@ -5,6 +5,7 @@ import { ResidenceBadge } from '../components/ResidenceBadge';
 import { Section } from '../components/Section';
 import { CATEGORIES } from '../data/categories';
 import { RESIDENCES } from '../data/residences';
+import { HISTORY_DAYS } from '../domain/retention';
 import { BackupSection } from '../features/backup/BackupSection';
 import { useData } from '../store/DataContext';
 
@@ -63,6 +64,7 @@ function StorageStatus() {
       <HardDriveDownload className="size-5 shrink-0" />
       <p>
         <strong>Las tareas y notas se guardan en este móvil</strong>, sin conexión y sin enviarse a ningún sitio.
+        Las tareas terminadas se borran solas a los {HISTORY_DAYS} días; las pendientes nunca.
         {storageProtected === false &&
           ' El navegador aún no garantiza conservarlas si se queda sin espacio: instalar la app ayuda.'}{' '}
         Se pierden si borras los datos de Chrome o desinstalas la app: haz copias de seguridad.
