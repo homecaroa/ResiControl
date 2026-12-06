@@ -1,2 +1,88 @@
 # ResiControl
-Control de Residencias
+
+PWA móvil (Android) para las tareas logísticas de las 9 residencias atendidas por la farmacia.
+Sin backend, sin cuentas, sin datos de residentes.
+
+## Comandos
+
+```bash
+npm install
+npm run dev        # desarrollo
+npm run build      # typecheck estricto + build de producción (dist/)
+npm run preview    # servir dist/ (PWA + service worker activos)
+npm test           # tests unitarios (recurrencia, edición, historial, duplicados, fechas)
+npm run test:tz    # los mismos tests con el proceso en otras zonas horarias
+npm run e2e        # e2e en navegador, e2e/app.cjs (requiere `npm run preview` activo y Playwright)
+npm run build:artifact  # versión de prueba en un único HTML para el visor de artifacts de Claude
+```
+
+`build:artifact` genera `dist-artifact/resicontrol.html`: sin service worker ni manifest (el visor no los
+admite) y con router en memoria. Solo sirve para probar la interfaz; no se instala como app.
+
+Para instalarla en Android hay que servirla por **HTTPS** (requisito de PWA) y usar "Añadir a pantalla de inicio".
+
+## Publicar en GitHub Pages
+
+Uso personal (un solo usuario, sin servidor). El workflow `.github/workflows/deploy.yml` ejecuta los
+tests, compila y publica `dist/` en cada push a `main`.
+
+1. Crear el repositorio y subir el código a la rama `main`.
+2. En GitHub: **Settings → Pages → Source: "GitHub Actions"** (solo la primera vez).
+3. Tras el push, la app queda en `https://<usuario>.github.io/<repo>/`.
+4. En el móvil: abrirla en Chrome → menú ⋮ → **Instalar aplicación**.
+
+Las rutas son relativas (`base: './'`, `start_url`/`scope` `./`), así que funciona con cualquier nombre
+de repositorio. Con HashRouter no hace falta el truco del `404.html`. Verificado sirviendo `dist/` bajo
+`/resicontrol/`: e2e completo, service worker con ámbito correcto y arranque sin conexión.
+
+**Importante:** hasta la Fase 4 (Dexie) los datos siguen en memoria y se pierden al cerrar la app. La
+caché del service worker guarda la app, no las tareas.
+
+## Estructura
+
+```
+src/
+  domain/types.ts         Modelo: Residence, Category, Task (solo del día en que se crea)
+  data/                   Catálogos fijos: 9 residencias (color + código) y 7 categorías (icono)
+  domain/taskOps.ts       Estados, historial y edición de tareas (puro)
+  store/state.ts          Reducer puro de la app
+  store/repository.ts     Contrato de persistencia (async, granular) + implementación en memoria
+  store/DataContext.tsx   Estado, reloj ("hoy" en España), generación y persistencia por diferencias
+  features/task-forms/    Hojas de alta y edición de tarea (useTaskForms)
+  components/             Componentes reutilizables (TaskItem, BottomSheet, BottomNav, Fab...)
+  pages/                  Inicio, Residencias, Ficha, Todo pendiente, Configuración
+  lib/                    Fechas en hora local, ordenaciones, agregados
+```
+
+## Decisiones (Fase 1)
+
+- **Persistencia en memoria.** Los datos se pierden al cerrar la app (se avisa en Configuración).
+  `DataRepository` es asíncrono para sustituirlo por Dexie/IndexedDB (Fase 4) sin tocar la UI.
+- **HashRouter**: funciona en cualquier hosting estático sin reglas de reescritura.
+- **Fechas como `YYYY-MM-DD` en hora local** (no `toISOString`, que cambia de día de noche).
+- **Colores**: cada residencia tiene `soft` (fondo), `strong` (acento) e `ink` (texto). El blanco sobre
+  los acentos pastel no llega a 3:1, por eso el texto va siempre en `ink` (≥ 6:1 sobre `soft`).
+- **Alta rápida**: residencia + categoría son obligatorias; si no se escribe descripción, la tarea
+  toma el nombre de la categoría.
+- **`useEffect` siempre con llaves**: en Chromium reciente `window.scrollTo()` devuelve una Promise y
+  un efecto con cuerpo-expresión hace que React la trate como limpieza y rompa la navegación.
+
+## Decisiones (Fase 2)
+
+- **Una sola lista: "Tareas de hoy". Nada se repite.** La app se abre y gestiona a diario: cada tarea
+  pertenece solo al día en que se crea (residencia, categoría, descripción). *A petición del usuario se
+  eliminaron la frecuencia, la distinción encargo/habitual, las fechas futuras, la Agenda, el estado
+  "Entregada" y finalmente "Repetir cada día" (plantillas + generador idempotente). Recuperable desde el
+  historial git (commits 3e93fc9, a5d277b y 26b31ad).*
+- **Arrastre de pendientes:** una tarea no terminada sigue en la lista los días siguientes como
+  "Vencida · Ayer/fecha" hasta que se complete, cancele o borre. Nunca se borra sola ni se duplica.
+- **Completadas/canceladas** salen de la lista y quedan en el "historial" plegado de la residencia,
+  con su fecha si no son de hoy.
+- **Estados:** pendiente, completada o cancelada. Cada cambio se añade a `statusHistory` (nunca se
+  reescribe).
+- **Prioridad y notas** se editan en la tarea (normal / urgente); el alta se mantiene mínima.
+- **Fechas:** "hoy" se calcula en `Europe/Madrid` aunque el dispositivo tenga otra zona; la aritmética
+  usa claves `YYYY-MM-DD` en UTC puro (sin problemas de horario de verano). El cambio de día se detecta
+  cada 30 s y al volver a la app.
+- **Persistencia:** sigue en memoria (Fase 4: Dexie). `persistDiff` escribe solo lo que cambia, para que
+  el repositorio Dexie sea un reemplazo directo.

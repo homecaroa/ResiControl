@@ -1,0 +1,44 @@
+import { applyEdit, createTask, withStatus } from '../domain/taskOps';
+import type { DateKey, NewTask, Task, TaskEdit, TaskStatus } from '../domain/types';
+
+export interface AppState {
+  tasks: Task[];
+  notes: Record<string, string>;
+}
+
+export const emptyState: AppState = { tasks: [], notes: {} };
+
+/**
+ * Acciones. Las que dependen del reloj o de ids aleatorios los reciben ya
+ * calculados: el reducer es puro y puede ejecutarse dos veces (StrictMode) sin efectos.
+ */
+export type Action =
+  | { type: 'load'; state: AppState }
+  | { type: 'addTask'; input: NewTask; id: string; today: DateKey; now: string }
+  | { type: 'setStatus'; id: string; status: TaskStatus; now: string }
+  | { type: 'editTask'; id: string; edit: TaskEdit; now: string }
+  | { type: 'deleteTask'; id: string }
+  | { type: 'saveNote'; residenceId: string; text: string };
+
+const mapTask = (s: AppState, id: string, fn: (t: Task) => Task): AppState => ({
+  ...s,
+  tasks: s.tasks.map((t) => (t.id === id ? fn(t) : t)),
+});
+
+export function reducer(s: AppState, a: Action): AppState {
+  switch (a.type) {
+    case 'load':
+      return a.state;
+    case 'addTask':
+      if (s.tasks.some((t) => t.id === a.id)) return s;
+      return { ...s, tasks: [...s.tasks, createTask(a.input, a.id, a.today, a.now)] };
+    case 'setStatus':
+      return mapTask(s, a.id, (t) => withStatus(t, a.status, a.now));
+    case 'editTask':
+      return mapTask(s, a.id, (t) => applyEdit(t, a.edit, a.now));
+    case 'deleteTask':
+      return { ...s, tasks: s.tasks.filter((t) => t.id !== a.id) };
+    case 'saveNote':
+      return { ...s, notes: { ...s.notes, [a.residenceId]: a.text } };
+  }
+}
