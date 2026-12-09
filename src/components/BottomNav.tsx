@@ -1,9 +1,9 @@
-import { Building2, Home, ListTodo, type LucideIcon } from 'lucide-react';
+import { Home, ListTodo, Route, type LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 const ITEMS: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: '/', label: 'Inicio', icon: Home, end: true },
-  { to: '/residencias', label: 'Residencias', icon: Building2 },
+  { to: '/residencias', label: 'Ruta', icon: Route },
   { to: '/pendiente', label: 'Pendiente', icon: ListTodo },
 ];
 

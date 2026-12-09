@@ -6,7 +6,7 @@ import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PendingPage } from './pages/PendingPage';
 import { ResidenceDetailPage } from './pages/ResidenceDetailPage';
-import { ResidencesPage } from './pages/ResidencesPage';
+import { RoutePage } from './pages/RoutePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DataProvider } from './store/DataContext';
 import { createDexieRepository } from './store/dexieRepository';
@@ -30,7 +30,7 @@ export function App() {
           <Routes>
             <Route element={<AppLayout />}>
               <Route index element={<HomePage />} />
-              <Route path="residencias" element={<ResidencesPage />} />
+              <Route path="residencias" element={<RoutePage />} />
               <Route path="residencias/:residenceId" element={<ResidenceDetailPage />} />
               <Route path="pendiente" element={<PendingPage />} />
               <Route path="ajustes" element={<SettingsPage />} />

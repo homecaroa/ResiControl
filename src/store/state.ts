@@ -1,13 +1,15 @@
 import { pruneHistory } from '../domain/retention';
+import { emptyRoute, toggleVisited, type RouteState } from '../domain/route';
 import { applyEdit, createTask, withStatus } from '../domain/taskOps';
 import type { DateKey, NewTask, Task, TaskEdit, TaskStatus } from '../domain/types';
 
 export interface AppState {
   tasks: Task[];
   notes: Record<string, string>;
+  route: RouteState;
 }
 
-export const emptyState: AppState = { tasks: [], notes: {} };
+export const emptyState: AppState = { tasks: [], notes: {}, route: emptyRoute };
 
 /**
  * Acciones. Las que dependen del reloj o de ids aleatorios los reciben ya
@@ -21,7 +23,9 @@ export type Action =
   | { type: 'deleteTask'; id: string }
   | { type: 'saveNote'; residenceId: string; text: string }
   /** Borra el historial de más de un mes (ver domain/retention). */
-  | { type: 'pruneHistory'; today: DateKey };
+  | { type: 'pruneHistory'; today: DateKey }
+  | { type: 'reorderRoute'; order: string[] }
+  | { type: 'toggleVisited'; residenceId: string; today: DateKey };
 
 const mapTask = (s: AppState, id: string, fn: (t: Task) => Task): AppState => ({
   ...s,
@@ -47,5 +51,9 @@ export function reducer(s: AppState, a: Action): AppState {
       const tasks = pruneHistory(s.tasks, a.today);
       return tasks === s.tasks ? s : { ...s, tasks };
     }
+    case 'reorderRoute':
+      return { ...s, route: { ...s.route, order: a.order } };
+    case 'toggleVisited':
+      return { ...s, route: toggleVisited(s.route, a.residenceId, a.today) };
   }
 }

@@ -1,3 +1,4 @@
+import { emptyRoute } from '../domain/route';
 import { describe, expect, it } from 'vitest';
 import { applyEdit, createTask, withStatus } from '../domain/taskOps';
 import type { TaskEdit } from '../domain/types';
@@ -25,7 +26,7 @@ describe('tarea puntual (no se repite)', () => {
 
   it('la crea el reducer con la fecha de hoy y no se duplica con el mismo id', () => {
     const add = { type: 'addTask', id: 'a', today: TODAY, now: T0, input: { residenceId: 'anide', categoryId: 'otros', title: 'A' } } as const;
-    const s = reducer(reducer({ tasks: [], notes: {} }, add), add);
+    const s = reducer(reducer({ tasks: [], notes: {}, route: emptyRoute }, add), add);
     expect(s.tasks).toHaveLength(1);
     expect(s.tasks[0]!.dueDate).toBe(TODAY);
   });
@@ -100,7 +101,7 @@ describe('edición completa', () => {
 
   it('a través del reducer solo cambia la tarea editada', () => {
     const mk = (id: string) => ({ type: 'addTask', id, today: TODAY, now: T0, input: { residenceId: 'anide', categoryId: 'otros', title: id } }) as const;
-    let s = reducer(reducer({ tasks: [], notes: {} }, mk('a')), mk('b'));
+    let s = reducer(reducer({ tasks: [], notes: {}, route: emptyRoute }, mk('a')), mk('b'));
     const b = s.tasks[1];
     s = reducer(s, { type: 'editTask', id: 'a', edit: { ...edit, title: 'A2' }, now: T1 });
     expect(s.tasks[0]!.title).toBe('A2');

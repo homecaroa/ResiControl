@@ -1,3 +1,4 @@
+import { emptyRoute } from '../domain/route';
 import { describe, expect, it, vi } from 'vitest';
 import { createTask, withStatus } from '../domain/taskOps';
 import { makeBackup, parseBackup } from '../store/backup';
@@ -8,7 +9,7 @@ const T0 = '2026-12-04T09:00:00.000Z';
 const T1 = '2026-12-04T10:00:00.000Z';
 const a = createTask({ residenceId: 'la-paz', categoryId: 'frio', title: 'Insulina' }, 'a', '2026-12-04', T0);
 const b = { ...withStatus(createTask({ residenceId: 'anide', categoryId: 'otros', title: 'B' }, 'b', '2026-12-04', T0), 'completada', T1), notes: 'Recepción' };
-const state: AppState = { tasks: [a, b], notes: { 'la-paz': 'Garaje' } };
+const state: AppState = { tasks: [a, b], notes: { 'la-paz': 'Garaje' }, route: { order: ['anide', 'la-paz'], visited: { date: '2026-12-04', ids: ['anide'] } } };
 const json = (o: unknown) => JSON.stringify(o);
 
 describe('copia de seguridad', () => {
@@ -44,7 +45,7 @@ describe('persistDiff', () => {
     const repo = createMemoryRepository();
     const spy = { put: vi.spyOn(repo, 'putTask'), del: vi.spyOn(repo, 'deleteTask'), note: vi.spyOn(repo, 'putNote') };
     const a2 = withStatus(a, 'completada', T1);
-    await persistDiff(state, { tasks: [a2], notes: { ...state.notes, anide: 'Nueva' } }, repo);
+    await persistDiff(state, { ...state, tasks: [a2], notes: { ...state.notes, anide: 'Nueva' } }, repo);
     expect(spy.put.mock.calls.map(([t]) => t.id)).toEqual(['a']);
     expect(spy.del.mock.calls).toEqual([['b']]);
     expect(spy.note.mock.calls).toEqual([['anide', 'Nueva']]);
@@ -52,13 +53,13 @@ describe('persistDiff', () => {
 
   it('rechaza si falla una escritura (para avisar al usuario)', async () => {
     const repo: DataRepository = { ...createMemoryRepository(), putTask: () => Promise.reject(new Error('disco lleno')) };
-    await expect(persistDiff({ tasks: [], notes: {} }, state, repo)).rejects.toThrow('disco lleno');
+    await expect(persistDiff({ tasks: [], notes: {}, route: emptyRoute }, state, repo)).rejects.toThrow('disco lleno');
   });
 
   it('replaceAll sustituye todo', async () => {
     const repo = createMemoryRepository();
     await repo.putTask(b);
-    await repo.replaceAll({ tasks: [a], notes: {} });
-    expect(await repo.load()).toEqual({ tasks: [a], notes: {} });
+    await repo.replaceAll({ tasks: [a], notes: {}, route: emptyRoute });
+    expect(await repo.load()).toEqual({ tasks: [a], notes: {}, route: emptyRoute });
   });
 });

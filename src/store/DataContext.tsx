@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import type { RouteState } from '../domain/route';
 import type { DateKey, NewTask, Task, TaskEdit, TaskStatus } from '../domain/types';
 import { newId } from '../lib/id';
 import { todayKey } from '../lib/dates';
@@ -20,6 +21,7 @@ interface DataContextValue {
   today: DateKey;
   tasks: readonly Task[];
   notes: Readonly<Record<string, string>>;
+  route: RouteState;
   /** Tarea para hoy (no se repite). */
   addTask(input: NewTask): void;
   /** Pendiente → completada; cualquier otro estado → pendiente. */
@@ -28,6 +30,10 @@ interface DataContextValue {
   editTask(id: string, edit: TaskEdit): void;
   deleteTask(id: string): void;
   saveNote(residenceId: string, text: string): void;
+  /** Nuevo orden de la ruta (ids de residencia). */
+  reorderRoute(order: string[]): void;
+  /** Marca/desmarca una residencia como visitada hoy. */
+  toggleVisited(residenceId: string): void;
   /** Sustituye todos los datos por los de una copia ya validada. */
   replaceAll(state: AppState): Promise<void>;
 }
@@ -85,7 +91,7 @@ export function DataProvider({ repository, children }: { repository: DataReposit
         repo.current = createMemoryRepository();
         setStorage('memory');
         setStorageProtected(false);
-        start({ tasks: [], notes: {} });
+        start(emptyState);
       });
     return () => {
       cancelled = true;
@@ -137,6 +143,11 @@ export function DataProvider({ repository, children }: { repository: DataReposit
   const editTask = useCallback((id: string, edit: TaskEdit) => dispatch({ type: 'editTask', id, edit, now: nowIso() }), []);
   const deleteTask = useCallback((id: string) => dispatch({ type: 'deleteTask', id }), []);
   const saveNote = useCallback((residenceId: string, text: string) => dispatch({ type: 'saveNote', residenceId, text }), []);
+  const reorderRoute = useCallback((order: string[]) => dispatch({ type: 'reorderRoute', order }), []);
+  const toggleVisited = useCallback(
+    (residenceId: string) => dispatch({ type: 'toggleVisited', residenceId, today: todayKey() }),
+    [],
+  );
   const value = useMemo<DataContextValue>(
     () => ({
       ready,
@@ -146,15 +157,18 @@ export function DataProvider({ repository, children }: { repository: DataReposit
       today,
       tasks: state.tasks,
       notes: state.notes,
+      route: state.route,
       addTask,
       toggleTask,
       setStatus,
       editTask,
       deleteTask,
       saveNote,
+      reorderRoute,
+      toggleVisited,
       replaceAll,
     }),
-    [ready, storage, storageProtected, saveError, today, state, addTask, toggleTask, setStatus, editTask, deleteTask, saveNote, replaceAll],
+    [ready, storage, storageProtected, saveError, today, state, addTask, toggleTask, setStatus, editTask, deleteTask, saveNote, reorderRoute, toggleVisited, replaceAll],
   );
 
   // No se muestra nada hasta tener los datos: así nada se edita antes de cargar

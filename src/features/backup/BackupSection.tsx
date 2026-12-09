@@ -10,14 +10,14 @@ type Msg = { kind: 'ok' | 'error'; text: string } | null;
 
 /** Exportar todo a un archivo y restaurarlo. Única protección si se borran los datos del navegador o se cambia de móvil. */
 export function BackupSection() {
-  const { tasks, notes, today, replaceAll } = useData();
+  const { tasks, notes, route, today, replaceAll } = useData();
   const fileInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ParsedBackup | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
 
   function exportBackup() {
-    const json = JSON.stringify(makeBackup({ tasks: [...tasks], notes: { ...notes } }, new Date().toISOString()), null, 1);
+    const json = JSON.stringify(makeBackup({ tasks: [...tasks], notes: { ...notes }, route }, new Date().toISOString()), null, 1);
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;

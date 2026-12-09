@@ -1,3 +1,4 @@
+import { emptyRoute } from '../domain/route';
 import { describe, expect, it } from 'vitest';
 import { HISTORY_DAYS, isExpired, pruneHistory } from '../domain/retention';
 import { applyEdit, createTask, withStatus } from '../domain/taskOps';
@@ -46,7 +47,7 @@ describe('historial de un mes', () => {
   });
 
   it('el reducer no cambia el estado si no hay nada que borrar', () => {
-    const s = { tasks: [done, base], notes: {} };
+    const s = { tasks: [done, base], notes: {}, route: emptyRoute };
     expect(reducer(s, { type: 'pruneHistory', today: '2026-12-10' })).toBe(s);
     expect(reducer(s, { type: 'pruneHistory', today: '2027-01-04' }).tasks).toEqual([base]);
   });

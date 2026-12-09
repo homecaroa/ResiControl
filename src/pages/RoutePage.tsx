@@ -1,0 +1,184 @@
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type Modifier,
+} from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Check, CircleCheckBig, GripVertical, TriangleAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { PageHeader } from '../components/PageHeader';
+import { ResidenceBadge } from '../components/ResidenceBadge';
+import { stopStatus, visitedToday, type StopStatus } from '../domain/route';
+import type { Residence } from '../domain/types';
+import { plural } from '../lib';
+import { useRouteOrder } from '../lib/useRouteOrder';
+import { useTaskViews } from '../lib/useTaskViews';
+import { useData } from '../store/DataContext';
+
+/** Solo movimiento vertical: es una lista. */
+const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+const STYLE: Record<StopStatus, { card: string; text: string; check: string }> = {
+  repartir: { card: 'bg-white ring-[3px] ring-red-500', text: 'text-red-700', check: 'border-2 border-slate-300 bg-white text-transparent' },
+  quedan: { card: 'bg-orange-50 ring-[3px] ring-orange-500', text: 'text-orange-800', check: 'bg-orange-500 text-white' },
+  hecha: { card: 'bg-emerald-50 ring-2 ring-emerald-500', text: 'text-emerald-800', check: 'bg-emerald-600 text-white' },
+  nada: { card: 'bg-white/70', text: 'text-muted', check: 'border-2 border-slate-200 bg-white text-transparent' },
+};
+
+function statusText(status: StopStatus, pending: number): string {
+  switch (status) {
+    case 'repartir':
+      return `Por repartir · ${plural(pending, 'pendiente', 'pendientes')}`;
+    case 'quedan':
+      return `Visitada · ${pending === 1 ? 'queda 1' : `quedan ${pending}`}`;
+    case 'hecha':
+      return 'Repartida';
+    case 'nada':
+      return 'Nada que repartir';
+  }
+}
+
+export function RoutePage() {
+  const residences = useRouteOrder();
+  const { route, today, reorderRoute } = useData();
+  const { pendingByResidence } = useTaskViews();
+  const visited = visitedToday(route, today);
+
+  const stops = residences.map((r) => {
+    const pending = pendingByResidence.get(r.id) ?? 0;
+    return { residence: r, pending, status: stopStatus(pending, visited.has(r.id)) };
+  });
+  const left = stops.filter((s) => s.status === 'repartir' || s.status === 'quedan').length;
+
+  const sensors = useSensors(
+    // El arrastre empieza solo desde el asa (⋮⋮), así el resto de la lista hace scroll con normalidad.
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const ids = residences.map((r) => r.id);
+  const name = (id: unknown) => residences.find((r) => r.id === id)?.name ?? '';
+  const pos = (id: unknown) => ids.indexOf(String(id)) + 1;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Moviendo ${name(active.id)}.`,
+    onDragOver: ({ active, over }) => (over ? `${name(active.id)} en la posición ${pos(over.id)}.` : `${name(active.id)} fuera de la lista.`),
+    onDragEnd: ({ active, over }) => (over ? `${name(active.id)} colocada en la posición ${pos(over.id)}.` : `${name(active.id)} sin mover.`),
+    onDragCancel: ({ active }) => `Cancelado. ${name(active.id)} vuelve a su sitio.`,
+  };
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    reorderRoute(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Ruta"
+        subtitle={left === 0 ? 'Nada por repartir' : `${plural(left, 'residencia', 'residencias')} por repartir`}
+      />
+      <main className="flex flex-col gap-4 px-5">
+        {left === 0 && visited.size > 0 && (
+          <p role="status" className="flex items-center gap-2 rounded-3xl bg-emerald-600 p-4 font-bold text-white animate-fade-up">
+            <CircleCheckBig className="size-6 shrink-0" /> Todo repartido. No se queda nada atrás.
+          </p>
+        )}
+        <p className="text-sm text-muted">
+          Arrastra <GripVertical className="inline size-4 align-text-bottom" aria-hidden /> para ordenar. Marca{' '}
+          <Check className="inline size-4 align-text-bottom" aria-hidden /> al pasar por cada residencia (se reinicia cada día).
+        </p>
+
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={[verticalOnly]}
+          onDragEnd={onDragEnd}
+          accessibility={{
+            announcements,
+            screenReaderInstructions: {
+              draggable:
+                'Para mover, pulsa espacio o intro, usa las flechas arriba y abajo y vuelve a pulsar espacio o intro para soltar. Escape cancela.',
+            },
+          }}
+        >
+          <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+            <ol className="flex flex-col gap-3" aria-label="Orden de la ruta">
+              {stops.map((s, i) => (
+                <Stop key={s.residence.id} index={i} {...s} />
+              ))}
+            </ol>
+          </SortableContext>
+        </DndContext>
+      </main>
+    </>
+  );
+}
+
+function Stop({ residence: r, pending, status, index }: { residence: Residence; pending: number; status: StopStatus; index: number }) {
+  const { toggleVisited } = useData();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: r.id });
+  const st = STYLE[status];
+  const visited = status === 'quedan' || status === 'hecha';
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`relative ${isDragging ? 'z-10' : ''}`}
+      data-status={status}
+      data-residence={r.id}
+    >
+      <div
+        className={`flex items-center gap-1.5 rounded-3xl py-2.5 pl-1 pr-2.5 shadow-sm transition-shadow ${st.card} ${
+          isDragging ? 'scale-[1.02] shadow-xl' : ''
+        }`}
+      >
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Mover ${r.name} (posición ${index + 1})`}
+          className="grid h-12 w-9 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-400 active:cursor-grabbing"
+        >
+          <GripVertical className="size-5" />
+        </button>
+        <Link to={`/residencias/${r.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-1">
+          <span className="relative">
+            <ResidenceBadge residence={r} size={46} />
+            <span
+              aria-hidden
+              className="absolute -left-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-800 text-[0.7rem] font-extrabold text-white"
+            >
+              {index + 1}
+            </span>
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-lg font-extrabold" style={{ color: r.color.ink }}>
+              {r.name}
+            </span>
+            <span className={`flex items-center gap-1 text-sm font-bold ${st.text}`}>
+              {status === 'quedan' && <TriangleAlert className="size-4 shrink-0" aria-hidden />}
+              {statusText(status, pending)}
+            </span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => toggleVisited(r.id)}
+          aria-pressed={visited}
+          aria-label={`Visitada: ${r.name}`}
+          className={`grid size-12 shrink-0 place-items-center rounded-full transition active:scale-90 ${st.check}`}
+        >
+          <Check className="size-6" strokeWidth={3} />
+        </button>
+      </div>
+    </li>
+  );
+}

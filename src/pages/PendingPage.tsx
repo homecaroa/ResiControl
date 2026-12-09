@@ -6,17 +6,18 @@ import { PageHeader } from '../components/PageHeader';
 import { ResidenceBadge } from '../components/ResidenceBadge';
 import { Section } from '../components/Section';
 import { TaskList } from '../components/TaskItem';
-import { RESIDENCES } from '../data/residences';
 import { useTaskForms } from '../features/task-forms/TaskFormsContext';
 import { byDueDate } from '../lib';
+import { useRouteOrder } from '../lib/useRouteOrder';
 import { useTaskViews } from '../lib/useTaskViews';
 
 export function PendingPage() {
   const { pending, pendingByResidence } = useTaskViews();
   const { openAddTask } = useTaskForms();
   const [filter, setFilter] = useState<string | null>(null);
+  const residences = useRouteOrder(); // en el orden de la ruta
 
-  const groups = RESIDENCES.filter((r) => filter === null || r.id === filter)
+  const groups = residences.filter((r) => filter === null || r.id === filter)
     .map((r) => ({ residence: r, tasks: pending.filter((t) => t.residenceId === r.id).sort(byDueDate) }))
     .filter((g) => g.tasks.length > 0);
 
@@ -27,7 +28,7 @@ export function PendingPage() {
       <div className="sticky top-0 z-10 -mt-1 bg-canvas/90 py-2 backdrop-blur-md">
         <div className="flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
           <Chip active={filter === null} onClick={() => setFilter(null)} label={`Todas · ${pending.length}`} />
-          {RESIDENCES.map((r) => (
+          {residences.map((r) => (
             <Chip
               key={r.id}
               active={filter === r.id}

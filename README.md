@@ -46,6 +46,7 @@ src/
   data/                   Catálogos fijos: 9 residencias (color + código) y 7 categorías (icono)
   domain/taskOps.ts       Estados, historial y edición de tareas (puro)
   domain/retention.ts     Historial de un mes: qué tareas terminadas caducan (puro)
+  domain/route.ts         Ruta: orden de residencias, visitadas del día y estado de cada parada (puro)
   store/state.ts          Reducer puro de la app
   store/repository.ts     Contrato de persistencia (async, granular) + implementación en memoria (respaldo)
   store/dexieRepository.ts Implementación en IndexedDB (Dexie) + petición de almacenamiento persistente
@@ -54,7 +55,7 @@ src/
   features/backup/        Exportar / restaurar copia (Configuración)
   features/task-forms/    Hojas de alta y edición de tarea (useTaskForms)
   components/             Componentes reutilizables (TaskItem, BottomSheet, BottomNav, Fab...)
-  pages/                  Inicio, Residencias, Ficha, Todo pendiente, Configuración
+  pages/                  Inicio, Ruta, Ficha, Todo pendiente, Configuración
   lib/                    Fechas en hora local, ordenaciones, agregados
 ```
 
@@ -110,3 +111,17 @@ src/
   canceladas se borran solas cuando su último cambio de estado fue hace más de 30 días (cerrada el día D:
   visible hasta D+30). Editar una tarea cerrada no alarga su vida. Las **pendientes no se borran nunca**.
   La limpieza se hace al abrir la app, al cambiar de día y al restaurar una copia.
+
+## Decisiones (Ruta de reparto)
+
+- **La pestaña "Residencias" pasa a ser "Ruta"**: las 9 residencias en el orden elegido por el usuario,
+  reordenables arrastrando el asa ⋮⋮ (@dnd-kit: ratón, dedo y teclado; solo desde el asa para que el
+  resto de la lista haga scroll). Ese orden se usa en toda la app (Inicio, filtros de Pendiente).
+- **Estado de cada parada** (`stopStatus`): rojo = tiene pendientes y no se ha pasado; naranja = marcada
+  como visitada pero le quedan pendientes (aviso de "algo se queda atrás"); verde = visitada y sin
+  pendientes; gris = nada que repartir. Cuando no queda nada: "Todo repartido".
+- **Las marcas de visitada son del día** (se guardan con su fecha y dejan de contar a medianoche). El orden
+  es permanente. Marcar una residencia **no** completa sus tareas.
+- **Almacenamiento:** BD Dexie v2 añade la tabla `meta` (clave `route`); tareas y notas no se tocan.
+  Verificado actualizando desde la v1 publicada con datos reales de prueba. La copia de seguridad incluye
+  la ruta; las copias anteriores (sin ruta) se restauran con el orden por defecto.

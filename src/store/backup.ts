@@ -1,5 +1,6 @@
 import { CATEGORIES } from '../data/categories';
 import { RESIDENCES } from '../data/residences';
+import { emptyRoute, type RouteState } from '../domain/route';
 import type { CategoryId, Priority, StatusChange, Task, TaskStatus } from '../domain/types';
 import type { AppState } from './state';
 
@@ -13,10 +14,12 @@ export interface Backup {
   exportedAt: string;
   tasks: Task[];
   notes: Record<string, string>;
+  /** Desde v0.4. Las copias anteriores no la tienen: se restauran con la ruta por defecto. */
+  route?: RouteState;
 }
 
 export function makeBackup(state: AppState, nowIso: string): Backup {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: nowIso, tasks: state.tasks, notes: state.notes };
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: nowIso, tasks: state.tasks, notes: state.notes, route: state.route };
 }
 
 export function backupFileName(today: string): string {
@@ -107,7 +110,19 @@ export function parseBackup(text: string): ParsedBackup {
     if (!RESIDENCE_IDS.has(k) || typeof v !== 'string') fail('La copia tiene notas no válidas.');
     notes[k] = v as string;
   }
-  return { state: { tasks, notes }, exportedAt: isoDate(data, 'exportedAt', 'Copia') };
+  return { state: { tasks, notes, route: parseRoute(data.route) }, exportedAt: isoDate(data, 'exportedAt', 'Copia') };
+}
+
+function parseRoute(raw: unknown): RouteState {
+  if (raw === undefined) return emptyRoute;
+  const where = 'Ruta';
+  if (!isObj(raw) || !Array.isArray(raw.order) || !isObj(raw.visited) || !Array.isArray(raw.visited.ids))
+    return fail('La copia tiene una ruta no válida.');
+  const ids = (list: unknown[]): string[] =>
+    list.map((x) => (typeof x === 'string' && RESIDENCE_IDS.has(x) ? x : fail('La ruta tiene residencias desconocidas.')));
+  const date = str(raw.visited, 'date', where);
+  if (date !== '' && !DATE_KEY.test(date)) fail('La ruta tiene un día no válido.');
+  return { order: ids(raw.order), visited: { date, ids: ids(raw.visited.ids) } };
 }
 
 export { BackupError };

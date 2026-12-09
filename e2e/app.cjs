@@ -48,7 +48,7 @@ async function until(fn, expected) {
   ok(/Buen(os|as)/.test(await h1()), 'saludo');
   for (const r of RES) ok(await page.getByRole('link', { name: new RegExp('^' + r + ':') }).count() === 1, `inicio: ${r}`);
   ok(await page.getByRole('navigation').getByRole('link').count() === 3, 'barra inferior con 3 apartados (sin Agenda)');
-  for (const [n, t] of [['Residencias', 'Residencias'], ['Pendiente', 'Todo pendiente'], ['Inicio', null]]) {
+  for (const [n, t] of [['Ruta', 'Ruta'], ['Pendiente', 'Todo pendiente'], ['Inicio', null]]) {
     await page.getByRole('navigation').getByRole('link', { name: n }).click();
     if (t) ok(await until(h1, t), `nav → ${n}`);
   }

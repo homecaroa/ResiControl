@@ -1,0 +1,163 @@
+// E2E de la Ruta: ordenar arrastrando (ratón, dedo y teclado), marcar visitadas, colores y persistencia.
+// Requiere `npm run preview` en marcha y Playwright accesible.
+const { chromium, devices } = require('playwright');
+const BASE = process.env.BASE ?? 'http://localhost:4173/';
+const SHOTS = process.env.SHOTS ?? require('os').tmpdir();
+const DEFAULT = ['sacramento', 'la-paz', 'tulipanes', 'anide', 'san-miguel', 'pino-grande', 'el-pilar', 'la-salud', 'centro-querer'];
+const results = []; const ok = (c, m) => results.push((c ? 'PASS ' : 'FAIL ') + m);
+async function until(fn, expected) {
+  let last;
+  for (let i = 0; i < 30; i++) { last = await fn(); if (JSON.stringify(last) === JSON.stringify(expected)) return true; await new Promise((r) => setTimeout(r, 100)); }
+  console.log('   (último valor:', JSON.stringify(last), 'esperado:', JSON.stringify(expected) + ')');
+  return false;
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const opts = { ...devices['Pixel 7'], deviceScaleFactor: 1, locale: 'es-ES' };
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const dlg = () => page.getByRole('dialog');
+  const open = async (hash = '') => { await page.goto(BASE + '#/' + hash); await page.waitForSelector('nav'); };
+  const order = () => page.locator('li[data-residence]').evaluateAll((lis) => lis.map((li) => li.dataset.residence));
+  const status = (id) => page.locator(`li[data-residence="${id}"]`).getAttribute('data-status');
+  const handle = (name) => page.getByRole('button', { name: new RegExp('^Mover ' + name + ' ') });
+  async function add(res, desc) {
+    await page.getByRole('button', { name: 'Añadir tarea de hoy' }).click();
+    await dlg().getByRole('button', { name: res, exact: true }).click();
+    await dlg().getByRole('button', { name: 'Otros', exact: true }).click();
+    await dlg().getByRole('textbox', { name: 'Descripción' }).fill(desc);
+    await dlg().getByRole('button', { name: /^Guardar/ }).click();
+  }
+  async function box(loc) { await loc.scrollIntoViewIfNeeded(); return loc.boundingBox(); }
+
+  // ---------- 1. Estado inicial y colores ----------
+  await open();
+  await add('Anide', 'Bolsas Anide');
+  await add('La Paz', 'Batidos La Paz');
+  await page.getByRole('navigation').getByRole('link', { name: 'Ruta' }).click();
+  ok(await until(() => page.locator('h1').innerText(), 'Ruta'), 'pestaña Ruta');
+  ok(await until(order, DEFAULT), 'orden por defecto');
+  ok(await status('anide') === 'repartir' && await status('la-paz') === 'repartir', 'con pendientes: "repartir" (borde rojo)');
+  ok(await status('sacramento') === 'nada', 'sin pendientes: "nada"');
+  ok(await page.getByText('2 residencias por repartir').count() === 1, 'resumen: 2 por repartir');
+  // Tailwind 4 usa colores oklch: se comprueba que haya un anillo de 3px con color (no transparente).
+  const ringOf = (id) => page.locator(`li[data-residence="${id}"] > div`).evaluate((el) => getComputedStyle(el).boxShadow);
+  const ring = await ringOf('anide');
+  ok(/(oklch|rgb)\([^)]*\) 0px 0px 0px 3px/.test(ring) && !/rgba\(0, 0, 0, 0\) 0px 0px 0px 3px/.test(ring), 'borde de color visible en la que tiene pendientes');
+  ok(!/ 0px 0px 0px 3px/.test(await ringOf('sacramento')), 'sin borde en la que no tiene nada');
+
+  // ---------- 2. Arrastrar con ratón: Centro Querer (9.º) al principio ----------
+  const from = await box(handle('Centro Querer'));
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - 10, { steps: 3 });
+  for (let i = 0; i < 25; i++) {
+    const first = await page.locator('li[data-residence="sacramento"]').boundingBox();
+    await page.mouse.move(from.x + from.width / 2, first.y + 5, { steps: 4 });
+    if (first.y > 0) break;
+  }
+  await page.mouse.up();
+  ok(await until(order, ['centro-querer', ...DEFAULT.slice(0, 8)]), 'arrastrar con ratón: Centro Querer pasa a la 1.ª posición');
+
+  // ---------- 3. Arrastrar con el dedo (eventos táctiles reales) ----------
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const a = await box(handle('Sacramento'));        // 2.ª
+  const target = await box(page.locator('li[data-residence="tulipanes"]')); // 4.ª
+  const x = a.x + a.width / 2;
+  await touch('touchStart', x, a.y + a.height / 2);
+  for (let y = a.y + a.height / 2; y <= target.y + target.height / 2 + 4; y += 8) await touch('touchMove', x, y);
+  await touch('touchEnd', x, target.y + target.height / 2);
+  ok(await until(order, ['centro-querer', 'la-paz', 'tulipanes', 'sacramento', ...DEFAULT.slice(3, 8)]), 'arrastrar con el dedo: Sacramento baja 2 puestos');
+
+  // Deslizar el dedo fuera del asa hace scroll, no mueve nada
+  const before = await order();
+  const row = await box(page.locator('li[data-residence="anide"] a'));
+  await touch('touchStart', row.x + 40, row.y + 20);
+  for (let d = 0; d < 200; d += 20) await touch('touchMove', row.x + 40, row.y + 20 - d);
+  await touch('touchEnd', row.x + 40, row.y - 180);
+  ok(await until(order, before), 'deslizar fuera del asa no reordena');
+
+  // ---------- 4. Teclado (accesibilidad) ----------
+  // Pausas entre teclas: tras activar, dnd-kit mide la lista (una persona nunca teclea en el mismo milisegundo).
+  const keys = async (pg, ...ks) => { for (const k of ks) { await pg.keyboard.press(k); await pg.waitForTimeout(200); } };
+  await handle('Centro Querer').focus();
+  await keys(page, 'Space', 'ArrowDown', 'Space');
+  ok(await until(order, ['la-paz', 'centro-querer', 'tulipanes', 'sacramento', ...DEFAULT.slice(3, 8)]), 'teclado: espacio + flecha mueve una posición');
+  const finalOrder = await order();
+
+  // ---------- 5. El orden se usa en toda la app ----------
+  await open();
+  const homeOrder = await page.getByRole('link', { name: /^[^:]+: / }).filter({ has: page.locator('span') }).evaluateAll((as) => as.map((a) => a.getAttribute('href')).filter((h) => h && h.includes('/residencias/')).map((h) => h.split('/').pop()));
+  ok(JSON.stringify(homeOrder) === JSON.stringify(finalOrder), 'inicio: cuadrícula en el orden de la ruta');
+  await open('pendiente');
+  const chips = await page.getByRole('button', { name: / · \d+$/ }).allInnerTexts();
+  ok(chips[1]?.startsWith('La Paz') && chips[2]?.startsWith('Centro Querer'), `pendiente: filtros en el orden de la ruta (${chips.slice(1, 3).join(', ')})`);
+
+  // ---------- 6. Marcar visitadas ----------
+  await open('residencias');
+  await page.getByRole('button', { name: 'Visitada: Anide' }).click();
+  ok(await until(() => status('anide'), 'quedan'), 'visitada con pendientes: aviso "quedan" (naranja)');
+  ok(await page.locator('li[data-residence="anide"]').innerText().then((t) => /Visitada · queda 1/.test(t)), 'texto "Visitada · queda 1"');
+  await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
+  ok(await until(() => status('sacramento'), 'hecha'), 'visitada sin pendientes: "hecha" (verde)');
+  await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
+  ok(await until(() => status('sacramento'), 'nada'), 'desmarcar');
+  // Completar la tarea de Anide desde su ficha → pasa a verde
+  await page.locator('li[data-residence="anide"] a').click();
+  await page.getByRole('checkbox', { name: 'Completar: Bolsas Anide' }).click();
+  await open('residencias');
+  ok(await until(() => status('anide'), 'hecha'), 'al completar sus tareas la visitada pasa a verde');
+  await page.getByRole('button', { name: 'Visitada: La Paz' }).click();
+  ok(await until(() => status('la-paz'), 'quedan'), 'La Paz visitada pero con pendiente: naranja');
+  ok(await page.getByText('Todo repartido').count() === 0, 'sin "Todo repartido" mientras quede algo');
+  await page.locator('li[data-residence="la-paz"] a').click();
+  await page.getByRole('checkbox', { name: 'Completar: Batidos La Paz' }).click();
+  await open('residencias');
+  ok(await until(() => page.getByText('Todo repartido. No se queda nada atrás.').count(), 1), 'todo repartido: aviso verde');
+  await page.screenshot({ path: `${SHOTS}/50-ruta.png`, fullPage: true });
+
+  // ---------- 7. Se conserva al recargar ----------
+  await page.reload(); await page.waitForSelector('nav');
+  ok(await until(order, finalOrder), 'tras recargar: orden conservado');
+  ok(await until(() => status('anide'), 'hecha'), 'tras recargar: marcas del día conservadas');
+
+  // ---------- 8. Móvil pequeño ----------
+  await page.setViewportSize({ width: 360, height: 640 });
+  const w = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(w <= 0, `360px sin scroll horizontal (${w}px)`);
+  await page.screenshot({ path: `${SHOTS}/51-ruta-360.png` });
+  await ctx.close();
+
+  // ---------- 9. Las marcas se reinician al cambiar de día; el orden no ----------
+  const dayCtx = await browser.newContext({ ...opts, timezoneId: 'Europe/Madrid' });
+  const p = await dayCtx.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await p.clock.install({ time: new Date('2026-12-09T22:55:00Z') }); // 23:55 en Madrid
+  await p.goto(BASE + '#/'); await p.waitForSelector('nav');
+  await p.getByRole('button', { name: 'Añadir tarea de hoy' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'El Pilar', exact: true }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Otros', exact: true }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /^Guardar/ }).click();
+  await p.goto(BASE + '#/residencias'); await p.waitForSelector('li[data-residence]');
+  await p.getByRole('button', { name: 'Mover El Pilar (posición 7)' }).focus();
+  await keys(p, 'Space', 'ArrowUp', 'Space');
+  await p.getByRole('button', { name: 'Visitada: El Pilar' }).click();
+  const st = () => p.locator('li[data-residence="el-pilar"]').getAttribute('data-status');
+  ok(await until(st, 'quedan'), 'antes de medianoche: El Pilar visitada');
+  await p.clock.fastForward('10:00'); // 00:05
+  ok(await until(st, 'repartir'), 'tras medianoche: la marca se reinicia y vuelve a rojo (sigue pendiente)');
+  ok(await until(() => p.locator('li[data-residence]').evaluateAll((l) => l.map((x) => x.dataset.residence).indexOf('el-pilar')), 5), 'tras medianoche: el orden se mantiene');
+  await dayCtx.close();
+
+  ok(errors.length === 0, 'sin errores de consola: ' + JSON.stringify(errors));
+  console.log(results.join('\n'));
+  console.log(`\n${results.filter((r) => r.startsWith('PASS')).length}/${results.length} PASS`);
+  await browser.close();
+  if (results.some((r) => r.startsWith('FAIL'))) process.exit(1);
+})().catch((e) => { console.log(results.join('\n')); console.error(e); process.exit(1); });

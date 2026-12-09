@@ -1,6 +1,6 @@
 {
   "name": "resicontrol",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -8,10 +8,13 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:tz": "TZ=America/Los_Angeles vitest run && TZ=Pacific/Kiritimati vitest run",
-    "e2e": "node e2e/app.cjs && node e2e/persistence.cjs",
+    "e2e": "node e2e/app.cjs && node e2e/persistence.cjs && node e2e/route.cjs",
     "build:artifact": "tsc -b && vite build --mode artifact --outDir dist-artifact && node scripts/inline-artifact.mjs dist-artifact"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "dexie": "^4.4.7",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",

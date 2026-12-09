@@ -4,14 +4,15 @@ import { PageHeader } from '../components/PageHeader';
 import { ResidenceTile } from '../components/ResidenceTile';
 import { Section } from '../components/Section';
 import { StatCard } from '../components/StatCard';
-import { RESIDENCES } from '../data/residences';
 import { useTaskForms } from '../features/task-forms/TaskFormsContext';
 import { formatLongDate, greeting } from '../lib';
+import { useRouteOrder } from '../lib/useRouteOrder';
 import { useTaskViews } from '../lib/useTaskViews';
 
 export function HomePage() {
   const { pending, completedToday, pendingByResidence } = useTaskViews();
   const { openAddTask } = useTaskForms();
+  const residences = useRouteOrder(); // en el orden de la ruta
   const now = new Date(); // el saludo se recalcula en cada render
 
   return (
@@ -52,12 +53,12 @@ export function HomePage() {
           title="Residencias"
           action={
             <Link to="/residencias" className="flex items-center text-sm font-semibold text-violet-700">
-              Ver todas <ChevronRight className="size-4" />
+              Ver ruta <ChevronRight className="size-4" />
             </Link>
           }
         >
           <div className="grid grid-cols-3 gap-2.5">
-            {RESIDENCES.map((r) => (
+            {residences.map((r) => (
               <ResidenceTile key={r.id} residence={r} pending={pendingByResidence.get(r.id) ?? 0} />
             ))}
           </div>

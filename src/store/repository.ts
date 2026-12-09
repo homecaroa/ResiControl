@@ -1,3 +1,4 @@
+import { emptyRoute, type RouteState } from '../domain/route';
 import type { Task } from '../domain/types';
 import type { AppState } from './state';
 
@@ -12,6 +13,7 @@ export interface DataRepository {
   putTask(task: Task): Promise<void>;
   deleteTask(id: string): Promise<void>;
   putNote(residenceId: string, text: string): Promise<void>;
+  putRoute(route: RouteState): Promise<void>;
   /** Sustituye todos los datos (restaurar copia de seguridad). Atómico en Dexie. */
   replaceAll(state: AppState): Promise<void>;
 }
@@ -20,16 +22,22 @@ export interface DataRepository {
 export function createMemoryRepository(): DataRepository {
   const tasks = new Map<string, Task>();
   const notes = new Map<string, string>();
+  let route = emptyRoute;
   return {
     kind: 'memory',
     load: async () => ({
       tasks: [...tasks.values()],
       notes: Object.fromEntries(notes),
+      route,
     }),
     putTask: async (t) => void tasks.set(t.id, t),
     deleteTask: async (id) => void tasks.delete(id),
     putNote: async (id, text) => void notes.set(id, text),
+    putRoute: async (r) => {
+      route = r;
+    },
     replaceAll: async (s) => {
+      route = s.route;
       tasks.clear();
       notes.clear();
       for (const t of s.tasks) tasks.set(t.id, t);
@@ -55,5 +63,6 @@ export async function persistDiff(prev: AppState, next: AppState, repo: DataRepo
   if (prev.notes !== next.notes) {
     for (const [k, v] of Object.entries(next.notes)) if (prev.notes[k] !== v) ops.push(repo.putNote(k, v));
   }
+  if (prev.route !== next.route) ops.push(repo.putRoute(next.route));
   await Promise.all(ops);
 }
