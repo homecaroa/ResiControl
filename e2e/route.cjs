@@ -15,7 +15,7 @@ async function until(fn, expected) {
 (async () => {
   const browser = await chromium.launch();
   const opts = { ...devices['Pixel 7'], deviceScaleFactor: 1, locale: 'es-ES' };
-  const ctx = await browser.newContext(opts);
+  const ctx = await browser.newContext({ ...opts, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -49,6 +49,21 @@ async function until(fn, expected) {
   const ring = await ringOf('anide');
   ok(/(oklch|rgb)\([^)]*\) 0px 0px 0px 3px/.test(ring) && !/rgba\(0, 0, 0, 0\) 0px 0px 0px 3px/.test(ring), 'borde de color visible en la que tiene pendientes');
   ok(!/ 0px 0px 0px 3px/.test(await ringOf('sacramento')), 'sin borde en la que no tiene nada');
+
+  // ---------- 1b. Enviar la ruta por WhatsApp ----------
+  await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
+  const preview = await dlg().getByLabel('Texto de la ruta').innerText();
+  ok(/^🚚 \*Ruta · .+\*/.test(preview), 'texto: cabecera con la fecha');
+  ok(/\*1\. La Paz\* \(1\)\n• Batidos La Paz _\(Otros\)_\n\n\*2\. Anide\* \(1\)\n• Bolsas Anide _\(Otros\)_/.test(preview), 'texto: paradas en orden con sus encargos');
+  ok(!/Sacramento/.test(preview), 'texto: no incluye residencias sin encargos');
+  ok(/_2 encargos en 2 residencias_$/.test(preview), 'texto: total');
+  const href = await dlg().getByRole('link', { name: 'Enviar por WhatsApp' }).getAttribute('href');
+  ok(href.startsWith('https://wa.me/?text=') && decodeURIComponent(href.slice(20)) === preview, 'enlace de WhatsApp con el mismo texto');
+  await dlg().getByRole('button', { name: 'Copiar' }).click();
+  ok(await until(() => page.getByText('Texto copiado.', { exact: false }).count(), 1), 'copiar: aviso');
+  ok(await page.evaluate(() => navigator.clipboard.readText()) === preview, 'copiar: el portapapeles tiene el texto');
+  await page.screenshot({ path: `${SHOTS}/52-compartir.png` });
+  await dlg().getByRole('button', { name: 'Cerrar' }).click();
 
   // ---------- 2. Arrastrar con ratón: Centro Querer (9.º) al principio ----------
   const from = await box(handle('Centro Querer'));
@@ -120,6 +135,7 @@ async function until(fn, expected) {
   await page.getByRole('checkbox', { name: 'Completar: Batidos La Paz' }).click();
   await open('residencias');
   ok(await until(() => page.getByText('Todo repartido. No se queda nada atrás.').count(), 1), 'todo repartido: aviso verde');
+  ok(await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).count() === 0, 'sin encargos: no se ofrece enviar la ruta');
   await page.screenshot({ path: `${SHOTS}/50-ruta.png`, fullPage: true });
 
   // ---------- 7. Se conserva al recargar ----------

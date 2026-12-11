@@ -47,6 +47,7 @@ src/
   domain/taskOps.ts       Estados, historial y edición de tareas (puro)
   domain/retention.ts     Historial de un mes: qué tareas terminadas caducan (puro)
   domain/route.ts         Ruta: orden de residencias, visitadas del día y estado de cada parada (puro)
+  domain/routeShare.ts    Texto de la ruta del día para WhatsApp (puro)
   store/state.ts          Reducer puro de la app
   store/repository.ts     Contrato de persistencia (async, granular) + implementación en memoria (respaldo)
   store/dexieRepository.ts Implementación en IndexedDB (Dexie) + petición de almacenamiento persistente
@@ -125,3 +126,9 @@ src/
 - **Almacenamiento:** BD Dexie v2 añade la tabla `meta` (clave `route`); tareas y notas no se tocan.
   Verificado actualizando desde la v1 publicada con datos reales de prueba. La copia de seguridad incluye
   la ruta; las copias anteriores (sin ruta) se restauran con el orden por defecto.
+- **Enviar la ruta por WhatsApp** (botón en Ruta, solo si hay encargos): texto con formato de WhatsApp con
+  las residencias que tienen encargos pendientes, en el orden de la ruta y numeradas como paradas (la
+  numeración cuenta solo esas paradas), y sus encargos (urgentes marcados, atrasadas con fecha, notas
+  de la tarea). Se ve antes de enviarlo; se envía con `wa.me/?text=` (WhatsApp elige el chat), se copia
+  o se comparte con otras apps (Web Share, si el móvil lo ofrece). El texto solo sale del móvil al pulsar.
+  Las notas de residencia no se incluyen.

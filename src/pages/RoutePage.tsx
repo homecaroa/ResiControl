@@ -11,13 +11,16 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Check, CircleCheckBig, GripVertical, TriangleAlert } from 'lucide-react';
+import { Check, CircleCheckBig, GripVertical, MessageCircle, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { ResidenceBadge } from '../components/ResidenceBadge';
 import { stopStatus, visitedToday, type StopStatus } from '../domain/route';
+import { routeShareText } from '../domain/routeShare';
+import { ShareRouteSheet } from '../features/route-share/ShareRouteSheet';
 import type { Residence } from '../domain/types';
-import { plural } from '../lib';
+import { formatLongDate, plural } from '../lib';
 import { useRouteOrder } from '../lib/useRouteOrder';
 import { useTaskViews } from '../lib/useTaskViews';
 import { useData } from '../store/DataContext';
@@ -47,7 +50,9 @@ function statusText(status: StopStatus, pending: number): string {
 
 export function RoutePage() {
   const residences = useRouteOrder();
-  const { route, today, reorderRoute } = useData();
+  const { route, today, tasks, reorderRoute } = useData();
+  const [sharing, setSharing] = useState(false);
+  const shareText = routeShareText(residences, tasks, today, formatLongDate(new Date()));
   const { pendingByResidence } = useTaskViews();
   const visited = visitedToday(route, today);
 
@@ -89,6 +94,16 @@ export function RoutePage() {
             <CircleCheckBig className="size-6 shrink-0" /> Todo repartido. No se queda nada atrás.
           </p>
         )}
+        {shareText && (
+          <button
+            type="button"
+            onClick={() => setSharing(true)}
+            className="flex h-13 items-center justify-center gap-2 rounded-2xl bg-[#075E54] font-bold text-white shadow-sm active:scale-[0.98]"
+          >
+            <MessageCircle className="size-5" /> Enviar la ruta de hoy
+          </button>
+        )}
+        {sharing && shareText && <ShareRouteSheet text={shareText} onClose={() => setSharing(false)} />}
         <p className="text-sm text-muted">
           Arrastra <GripVertical className="inline size-4 align-text-bottom" aria-hidden /> para ordenar. Marca{' '}
           <Check className="inline size-4 align-text-bottom" aria-hidden /> al pasar por cada residencia (se reinicia cada día).
