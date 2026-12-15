@@ -11,12 +11,12 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Check, CircleCheckBig, GripVertical, MessageCircle, NotebookPen, TriangleAlert, X } from 'lucide-react';
+import { Check, CircleCheckBig, GripVertical, MessageCircle, NotebookPen, Plus, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { ResidenceBadge } from '../components/ResidenceBadge';
-import { stopStatus, visitedToday, type StopStatus } from '../domain/route';
+import { selectedToday, stopStatus, visitedToday, type StopStatus } from '../domain/route';
 import { residenceNote, routeShareText } from '../domain/routeShare';
 import { ShareRouteSheet } from '../features/route-share/ShareRouteSheet';
 import type { Residence } from '../domain/types';
@@ -32,19 +32,19 @@ const STYLE: Record<StopStatus, { card: string; text: string; check: string }> =
   repartir: { card: 'bg-white ring-[3px] ring-red-500', text: 'text-red-700', check: 'border-2 border-slate-300 bg-white text-transparent' },
   quedan: { card: 'bg-orange-50 ring-[3px] ring-orange-500', text: 'text-orange-800', check: 'bg-orange-500 text-white' },
   hecha: { card: 'bg-emerald-50 ring-2 ring-emerald-500', text: 'text-emerald-800', check: 'bg-emerald-600 text-white' },
-  nada: { card: 'bg-white/70', text: 'text-muted', check: 'border-2 border-slate-200 bg-white text-transparent' },
+  fuera: { card: 'bg-white/60 shadow-none', text: 'text-muted', check: '' },
 };
 
 function statusText(status: StopStatus, pending: number): string {
   switch (status) {
     case 'repartir':
-      return `Por repartir · ${plural(pending, 'pendiente', 'pendientes')}`;
+      return pending > 0 ? `Por repartir · ${plural(pending, 'pendiente', 'pendientes')}` : 'Por visitar';
     case 'quedan':
       return `Visitada · ${pending === 1 ? 'queda 1' : `quedan ${pending}`}`;
     case 'hecha':
       return 'Repartida';
-    case 'nada':
-      return 'Nada que repartir';
+    case 'fuera':
+      return pending > 0 ? `${plural(pending, 'encargo', 'encargos')} · hoy no` : 'Hoy no';
   }
 }
 
@@ -52,13 +52,15 @@ export function RoutePage() {
   const residences = useRouteOrder();
   const { route, today, tasks, notes, reorderRoute } = useData();
   const [sharing, setSharing] = useState(false);
-  const shareText = routeShareText(residences, tasks, notes, today, formatLongDate(new Date()));
   const { pendingByResidence } = useTaskViews();
   const visited = visitedToday(route, today);
+  const selected = selectedToday(route, today);
+  const shareText = routeShareText(residences, tasks, notes, selected, today, formatLongDate(new Date()));
 
   const stops = residences.map((r) => {
     const pending = pendingByResidence.get(r.id) ?? 0;
-    return { residence: r, pending, note: residenceNote(notes, r.id), status: stopStatus(pending, visited.has(r.id)) };
+    const status = stopStatus(pending, selected.has(r.id), visited.has(r.id));
+    return { residence: r, pending, note: residenceNote(notes, r.id), status };
   });
   const left = stops.filter((s) => s.status === 'repartir' || s.status === 'quedan').length;
 
@@ -86,10 +88,16 @@ export function RoutePage() {
     <>
       <PageHeader
         title="Ruta"
-        subtitle={left === 0 ? 'Nada por repartir' : `${plural(left, 'residencia', 'residencias')} por repartir`}
+        subtitle={
+          selected.size === 0
+            ? 'Elige qué repartes hoy'
+            : left === 0
+              ? `Reparto de hoy: ${plural(selected.size, 'residencia', 'residencias')}`
+              : `Quedan ${left} de ${plural(selected.size, 'parada', 'paradas')}`
+        }
       />
       <main className="flex flex-col gap-4 px-5">
-        {left === 0 && visited.size > 0 && (
+        {left === 0 && selected.size > 0 && (
           <p role="status" className="flex items-center gap-2 rounded-3xl bg-emerald-600 p-4 font-bold text-white animate-fade-up">
             <CircleCheckBig className="size-6 shrink-0" /> Todo repartido. No se queda nada atrás.
           </p>
@@ -105,8 +113,9 @@ export function RoutePage() {
         )}
         {sharing && shareText && <ShareRouteSheet text={shareText} onClose={() => setSharing(false)} />}
         <p className="text-sm text-muted">
-          Arrastra <GripVertical className="inline size-4 align-text-bottom" aria-hidden /> para ordenar. Marca{' '}
-          <Check className="inline size-4 align-text-bottom" aria-hidden /> al pasar por cada residencia (se reinicia cada día).
+          Pulsa <strong>Añadir</strong> en las residencias que vas a repartir hoy y marca{' '}
+          <Check className="inline size-4 align-text-bottom" aria-hidden /> al pasar por cada una. Arrastra{' '}
+          <GripVertical className="inline size-4 align-text-bottom" aria-hidden /> para ordenar. El reparto se vacía cada día.
         </p>
 
         <DndContext
@@ -148,7 +157,8 @@ function Stop({
   status: StopStatus;
   index: number;
 }) {
-  const { toggleVisited } = useData();
+  const { toggleVisited, toggleSelected } = useData();
+  const inRoute = status !== 'fuera';
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: r.id });
   const st = STYLE[status];
   const visited = status === 'quedan' || status === 'hecha';
@@ -161,6 +171,7 @@ function Stop({
       data-status={status}
       data-residence={r.id}
       data-has-note={note ? 'true' : undefined}
+      data-selected={inRoute ? 'true' : undefined}
     >
       <div
         className={`flex flex-col rounded-3xl py-2.5 pl-1 pr-2.5 shadow-sm transition-shadow ${st.card} ${
@@ -178,8 +189,11 @@ function Stop({
           >
             <GripVertical className="size-5" />
           </button>
-          <Link to={`/residencias/${r.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-1">
-            <span className="relative">
+          <Link
+            to={`/residencias/${r.id}`}
+            className="flex min-w-0 flex-1 items-center gap-3 py-1"
+          >
+            <span className={`relative ${inRoute ? '' : 'opacity-50'}`}>
               <ResidenceBadge residence={r} size={46} />
               <span
                 aria-hidden
@@ -189,7 +203,10 @@ function Stop({
               </span>
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-lg font-extrabold" style={{ color: r.color.ink }}>
+              <span
+                className={`block truncate text-lg font-extrabold ${inRoute ? '' : 'opacity-60'}`}
+                style={{ color: r.color.ink }}
+              >
                 {r.name}
               </span>
               <span className={`flex items-center gap-1 text-sm font-bold ${st.text}`}>
@@ -198,15 +215,36 @@ function Stop({
               </span>
             </span>
           </Link>
-          <button
-            type="button"
-            onClick={() => toggleVisited(r.id)}
-            aria-pressed={visited}
-            aria-label={`Visitada: ${r.name}`}
-            className={`grid size-12 shrink-0 place-items-center rounded-full transition active:scale-90 ${st.check}`}
-          >
-            <Check className="size-6" strokeWidth={3} />
-          </button>
+          {inRoute ? (
+            <div className="flex shrink-0 flex-col items-center">
+              <button
+                type="button"
+                onClick={() => toggleVisited(r.id)}
+                aria-pressed={visited}
+                aria-label={`Visitada: ${r.name}`}
+                className={`grid size-12 place-items-center rounded-full transition active:scale-90 ${st.check}`}
+              >
+                <Check className="size-6" strokeWidth={3} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleSelected(r.id)}
+                aria-label={`Quitar ${r.name} del reparto de hoy`}
+                className="h-7 px-2 text-xs font-semibold text-muted underline-offset-2 active:underline"
+              >
+                Quitar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => toggleSelected(r.id)}
+              aria-label={`Añadir ${r.name} al reparto de hoy`}
+              className="flex h-11 shrink-0 items-center gap-1 rounded-full border-2 border-violet-200 bg-white px-3 text-sm font-bold text-violet-700 transition active:scale-95"
+            >
+              <Plus className="size-4" strokeWidth={3} /> Añadir
+            </button>
+          )}
         </div>
         {note && <NoteRow residence={r} note={note} />}
       </div>

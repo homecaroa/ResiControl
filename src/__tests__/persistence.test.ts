@@ -9,7 +9,7 @@ const T0 = '2026-12-04T09:00:00.000Z';
 const T1 = '2026-12-04T10:00:00.000Z';
 const a = createTask({ residenceId: 'la-paz', categoryId: 'frio', title: 'Insulina' }, 'a', '2026-12-04', T0);
 const b = { ...withStatus(createTask({ residenceId: 'anide', categoryId: 'otros', title: 'B' }, 'b', '2026-12-04', T0), 'completada', T1), notes: 'Recepción' };
-const state: AppState = { tasks: [a, b], notes: { 'la-paz': 'Garaje' }, route: { order: ['anide', 'la-paz'], visited: { date: '2026-12-04', ids: ['anide'] } } };
+const state: AppState = { tasks: [a, b], notes: { 'la-paz': 'Garaje' }, route: { order: ['anide', 'la-paz'], selected: { date: '2026-12-04', ids: ['anide'] }, visited: { date: '2026-12-04', ids: ['anide'] } } };
 const json = (o: unknown) => JSON.stringify(o);
 
 describe('copia de seguridad', () => {

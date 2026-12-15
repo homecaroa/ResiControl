@@ -34,6 +34,8 @@ interface DataContextValue {
   reorderRoute(order: string[]): void;
   /** Marca/desmarca una residencia como visitada hoy. */
   toggleVisited(residenceId: string): void;
+  /** Añade/quita una residencia del reparto de hoy. */
+  toggleSelected(residenceId: string): void;
   /** Sustituye todos los datos por los de una copia ya validada. */
   replaceAll(state: AppState): Promise<void>;
 }
@@ -148,6 +150,10 @@ export function DataProvider({ repository, children }: { repository: DataReposit
     (residenceId: string) => dispatch({ type: 'toggleVisited', residenceId, today: todayKey() }),
     [],
   );
+  const toggleSelected = useCallback(
+    (residenceId: string) => dispatch({ type: 'toggleSelected', residenceId, today: todayKey() }),
+    [],
+  );
   const value = useMemo<DataContextValue>(
     () => ({
       ready,
@@ -166,9 +172,10 @@ export function DataProvider({ repository, children }: { repository: DataReposit
       saveNote,
       reorderRoute,
       toggleVisited,
+      toggleSelected,
       replaceAll,
     }),
-    [ready, storage, storageProtected, saveError, today, state, addTask, toggleTask, setStatus, editTask, deleteTask, saveNote, reorderRoute, toggleVisited, replaceAll],
+    [ready, storage, storageProtected, saveError, today, state, addTask, toggleTask, setStatus, editTask, deleteTask, saveNote, reorderRoute, toggleVisited, toggleSelected, replaceAll],
   );
 
   // No se muestra nada hasta tener los datos: así nada se edita antes de cargar

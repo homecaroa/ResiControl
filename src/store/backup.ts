@@ -1,6 +1,6 @@
 import { CATEGORIES } from '../data/categories';
 import { RESIDENCES } from '../data/residences';
-import { emptyRoute, type RouteState } from '../domain/route';
+import { emptyRoute, type DailyIds, type RouteState } from '../domain/route';
 import type { CategoryId, Priority, StatusChange, Task, TaskStatus } from '../domain/types';
 import type { AppState } from './state';
 
@@ -116,13 +116,20 @@ export function parseBackup(text: string): ParsedBackup {
 function parseRoute(raw: unknown): RouteState {
   if (raw === undefined) return emptyRoute;
   const where = 'Ruta';
-  if (!isObj(raw) || !Array.isArray(raw.order) || !isObj(raw.visited) || !Array.isArray(raw.visited.ids))
-    return fail('La copia tiene una ruta no válida.');
+  if (!isObj(raw) || !Array.isArray(raw.order)) return fail('La copia tiene una ruta no válida.');
   const ids = (list: unknown[]): string[] =>
     list.map((x) => (typeof x === 'string' && RESIDENCE_IDS.has(x) ? x : fail('La ruta tiene residencias desconocidas.')));
-  const date = str(raw.visited, 'date', where);
-  if (date !== '' && !DATE_KEY.test(date)) fail('La ruta tiene un día no válido.');
-  return { order: ids(raw.order), visited: { date, ids: ids(raw.visited.ids) } };
+  // `selected` no existe en copias anteriores a v0.8: se toma vacío.
+  const daily = (v: unknown): DailyIds => {
+    if (v === undefined) return { date: '', ids: [] };
+    if (!isObj(v) || !Array.isArray(v.ids)) return fail('La copia tiene una ruta no válida.');
+    const date = str(v, 'date', where);
+    if (date !== '' && !DATE_KEY.test(date)) fail('La ruta tiene un día no válido.');
+    return { date, ids: ids(v.ids) };
+  };
+  // Copia antigua (sin selección): sus visitas eran de residencias no elegidas; se empieza de cero.
+  if (raw.selected === undefined) return { order: ids(raw.order), selected: daily(undefined), visited: daily(undefined) };
+  return { order: ids(raw.order), selected: daily(raw.selected), visited: daily(raw.visited) };
 }
 
 export { BackupError };

@@ -23,7 +23,7 @@ describe('texto de la ruta para WhatsApp', () => {
       task('sacramento', 'tarjetas', 'Tarjetas', '2026-12-10'), // atrasada
       withStatus(task('anide', 'otros', 'Ya hecho'), 'completada', T), // no pendiente: Anide no sale
     ];
-    expect(routeShareText(order, tasks, {}, TODAY, 'Viernes, 11 de diciembre')).toBe(
+    expect(routeShareText(order, tasks, {}, new Set(['la-paz', 'sacramento']), TODAY, 'Viernes, 11 de diciembre')).toBe(
       [
         '🚚 *Ruta · Viernes, 11 de diciembre*',
         '',
@@ -41,15 +41,27 @@ describe('texto de la ruta para WhatsApp', () => {
     );
   });
 
-  it('sin pendientes ni notas devuelve null (una nota en blanco no cuenta)', () => {
-    expect(routeShareText(order, [withStatus(task('anide', 'otros', 'X'), 'cancelada', T)], { anide: '  \n ' }, TODAY, 'Hoy')).toBeNull();
+  it('sin residencias elegidas devuelve null aunque haya encargos y notas', () => {
+    expect(routeShareText(order, [task('anide', 'otros', 'X')], { 'la-paz': 'Nota' }, new Set(), TODAY, 'Hoy')).toBeNull();
   });
 
-  it('incluye la nota de la residencia y las paradas que solo tienen nota', () => {
+  it('solo las elegidas: una con encargos o nota pero no elegida no sale', () => {
+    const text = routeShareText(order, [task('anide', 'otros', 'Fuera'), task('la-paz', 'otros', 'Dentro')], { sacramento: 'Nota fuera' }, new Set(['la-paz']), TODAY, 'Hoy');
+    expect(text).toContain('*1. La Paz* (1)');
+    expect(text).not.toMatch(/Anide|Sacramento|Fuera|Nota fuera/);
+  });
+
+  it('una elegida sin encargos ni nota sale como parada "sin encargos"', () => {
+    const text = routeShareText(order, [], { anide: '  ' }, new Set(['anide']), TODAY, 'Hoy');
+    expect(text).toBe(['🚚 *Ruta · Hoy*', '', '*1. Anide*', '_sin encargos_', '', '_0 encargos · 1 parada_'].join('\n'));
+  });
+
+  it('incluye la nota de las elegidas (también si solo tienen nota)', () => {
     const text = routeShareText(
       order,
       [task('sacramento', 'otros', 'Cajas')],
       { 'la-paz': 'Recoger neveras vacías', sacramento: '  Entrada por garaje\n\nLlamar al llegar ' },
+      new Set(['la-paz', 'sacramento']),
       TODAY,
       'Hoy',
     );

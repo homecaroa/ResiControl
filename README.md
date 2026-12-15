@@ -118,9 +118,7 @@ src/
 - **La pestaña "Residencias" pasa a ser "Ruta"**: las 9 residencias en el orden elegido por el usuario,
   reordenables arrastrando el asa ⋮⋮ (@dnd-kit: ratón, dedo y teclado; solo desde el asa para que el
   resto de la lista haga scroll). Ese orden se usa en toda la app (Inicio, filtros de Pendiente).
-- **Estado de cada parada** (`stopStatus`): rojo = tiene pendientes y no se ha pasado; naranja = marcada
-  como visitada pero le quedan pendientes (aviso de "algo se queda atrás"); verde = visitada y sin
-  pendientes; gris = nada que repartir. Cuando no queda nada: "Todo repartido".
+- **Estado de cada parada** (`stopStatus`): ver "elegir el reparto del día" (v0.8).
 - **Las marcas de visitada son del día** (se guardan con su fecha y dejan de contar a medianoche). El orden
   es permanente. Marcar una residencia **no** completa sus tareas.
 - **Almacenamiento:** BD Dexie v2 añade la tabla `meta` (clave `route`); tareas y notas no se tocan.
@@ -137,3 +135,16 @@ src/
   color (que depende solo de los encargos).
   La ✕ junto a la nota la vacía desde la ruta con doble toque (el primero pide confirmación y caduca a
   los 3 s, como el borrado de tareas). Las notas no se borran solas.
+
+## Decisiones (elegir el reparto del día, v0.8)
+
+Decisión del usuario: tener encargos o una nota **no** significa que se reparta. Se elige.
+- **Cada día empieza sin nada elegido.** En la Ruta, "Añadir" mete una residencia en el reparto de hoy;
+  "Quitar" la saca (y borra su visita). Se elige por residencia: van todos sus encargos y su nota.
+- **Solo las elegidas** tienen color (rojo por visitar, naranja visitada con encargos, verde repartida),
+  cuentan en el resumen y salen en el WhatsApp. Una elegida sin encargos ni nota sale como "sin encargos".
+- **Las no elegidas** se ven atenuadas (solo distintivo y nombre: el aviso "N encargos · hoy no" mantiene
+  contraste) y su nota sigue visible.
+- **Datos:** `route.selected` (ids + fecha). Las rutas guardadas o copias de v0.7 no lo tienen: se conserva
+  el orden y selección y visitas empiezan de cero (`normalizeRoute`, `parseRoute`). Verificado actualizando
+  desde la v0.7 publicada.

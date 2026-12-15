@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { emptyRoute, type RouteState } from '../domain/route';
+import { normalizeRoute, type RouteState } from '../domain/route';
 import type { Task } from '../domain/types';
 import type { DataRepository } from './repository';
 
@@ -43,7 +43,8 @@ export function createDexieRepository(): DataRepository {
       return {
         tasks,
         notes: Object.fromEntries(notes.map((n) => [n.residenceId, n.text])),
-        route: (route?.value as RouteState | undefined) ?? emptyRoute,
+        // Las rutas guardadas antes de v0.8 no tienen `selected`: se completan.
+        route: normalizeRoute(route?.value as Partial<RouteState> | undefined),
       };
     },
     async putTask(task) {

@@ -11,23 +11,25 @@ export function residenceNote(notes: Readonly<Record<string, string>>, residence
 
 /**
  * Texto de la ruta del día para enviar por WhatsApp (formato: *negrita*, _cursiva_).
- * Paradas = residencias con encargos pendientes o con nota, en el orden de la ruta.
- * Devuelve null si no hay ninguna.
+ * Paradas = solo las residencias ELEGIDAS para el reparto de hoy, en el orden de la
+ * ruta, con sus encargos pendientes y su nota. Tener encargos o nota no basta.
+ * Devuelve null si no se ha elegido ninguna.
  */
 export function routeShareText(
   residences: readonly Residence[],
   tasks: readonly Task[],
   notes: Readonly<Record<string, string>>,
+  selected: ReadonlySet<string>,
   today: DateKey,
   dateLabel: string,
 ): string | null {
   const stops = residences
+    .filter((r) => selected.has(r.id))
     .map((r) => ({
       r,
       note: residenceNote(notes, r.id),
       items: tasks.filter((t) => t.residenceId === r.id && isPending(t)).sort(byDueDate),
-    }))
-    .filter((s) => s.items.length > 0 || s.note !== '');
+    }));
   if (stops.length === 0) return null;
 
   const lines = [`🚚 *Ruta · ${dateLabel}*`, ''];
@@ -35,6 +37,7 @@ export function routeShareText(
     lines.push(`*${i + 1}. ${r.name}*${items.length > 0 ? ` (${items.length})` : ''}`);
     if (note) lines.push(`📝 ${note.split(/\s*\n\s*/).filter(Boolean).join('\n   ')}`);
     for (const t of items) lines.push(...taskLines(t, today));
+    if (!note && items.length === 0) lines.push('_sin encargos_');
     lines.push('');
   });
   const total = stops.reduce((n, s) => n + s.items.length, 0);

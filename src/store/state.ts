@@ -1,5 +1,5 @@
 import { pruneHistory } from '../domain/retention';
-import { emptyRoute, toggleVisited, type RouteState } from '../domain/route';
+import { emptyRoute, toggleSelected, toggleVisited, type RouteState } from '../domain/route';
 import { applyEdit, createTask, withStatus } from '../domain/taskOps';
 import type { DateKey, NewTask, Task, TaskEdit, TaskStatus } from '../domain/types';
 
@@ -25,7 +25,8 @@ export type Action =
   /** Borra el historial de más de un mes (ver domain/retention). */
   | { type: 'pruneHistory'; today: DateKey }
   | { type: 'reorderRoute'; order: string[] }
-  | { type: 'toggleVisited'; residenceId: string; today: DateKey };
+  | { type: 'toggleVisited'; residenceId: string; today: DateKey }
+  | { type: 'toggleSelected'; residenceId: string; today: DateKey };
 
 const mapTask = (s: AppState, id: string, fn: (t: Task) => Task): AppState => ({
   ...s,
@@ -55,5 +56,7 @@ export function reducer(s: AppState, a: Action): AppState {
       return { ...s, route: { ...s.route, order: a.order } };
     case 'toggleVisited':
       return { ...s, route: toggleVisited(s.route, a.residenceId, a.today) };
+    case 'toggleSelected':
+      return { ...s, route: toggleSelected(s.route, a.residenceId, a.today) };
   }
 }

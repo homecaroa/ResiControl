@@ -34,21 +34,32 @@ async function until(fn, expected) {
   }
   async function box(loc) { await loc.scrollIntoViewIfNeeded(); return loc.boundingBox(); }
 
-  // ---------- 1. Estado inicial y colores ----------
+  // ---------- 1. Cada día empieza sin nada elegido ----------
   await open();
   await add('Anide', 'Bolsas Anide');
   await add('La Paz', 'Batidos La Paz');
   await page.getByRole('navigation').getByRole('link', { name: 'Ruta' }).click();
   ok(await until(() => page.locator('h1').innerText(), 'Ruta'), 'pestaña Ruta');
   ok(await until(order, DEFAULT), 'orden por defecto');
-  ok(await status('anide') === 'repartir' && await status('la-paz') === 'repartir', 'con pendientes: "repartir" (borde rojo)');
-  ok(await status('sacramento') === 'nada', 'sin pendientes: "nada"');
-  ok(await page.getByText('2 residencias por repartir').count() === 1, 'resumen: 2 por repartir');
+  ok(await page.locator('li[data-selected]').count() === 0, 'nada elegido por defecto (aunque haya encargos)');
+  ok(await status('anide') === 'fuera' && await status('la-paz') === 'fuera', 'con encargos pero sin elegir: "fuera"');
+  ok(await page.locator('li[data-residence="anide"]').innerText().then((t) => /1 encargo · hoy no/.test(t)), 'no elegida con encargos: "1 encargo · hoy no"');
+  ok(await page.getByText('Elige qué repartes hoy').count() === 1, 'resumen: pide elegir');
+  ok(await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).count() === 0, 'sin nada elegido: no se ofrece enviar');
+  ok(await page.getByRole('button', { name: 'Visitada: Anide' }).count() === 0, 'sin elegir: no se puede marcar la visita');
   // Tailwind 4 usa colores oklch: se comprueba que haya un anillo de 3px con color (no transparente).
   const ringOf = (id) => page.locator(`li[data-residence="${id}"] > div`).evaluate((el) => getComputedStyle(el).boxShadow);
-  const ring = await ringOf('anide');
-  ok(/(oklch|rgb)\([^)]*\) 0px 0px 0px 3px/.test(ring) && !/rgba\(0, 0, 0, 0\) 0px 0px 0px 3px/.test(ring), 'borde de color visible en la que tiene pendientes');
-  ok(!/ 0px 0px 0px 3px/.test(await ringOf('sacramento')), 'sin borde en la que no tiene nada');
+  const hasRing = (r) => /(oklch|rgb)\([^)]*\) 0px 0px 0px 3px/.test(r) && !/rgba\(0, 0, 0, 0\) 0px 0px 0px 3px/.test(r);
+  ok(!hasRing(await ringOf('anide')), 'no elegida: sin borde rojo aunque tenga encargos');
+
+  // Elegir La Paz y Anide
+  await page.getByRole('button', { name: 'Añadir La Paz al reparto de hoy' }).click();
+  await page.getByRole('button', { name: 'Añadir Anide al reparto de hoy' }).click();
+  ok(await until(() => status('anide'), 'repartir'), 'elegida con encargos: "repartir"');
+  ok(await status('la-paz') === 'repartir' && await status('sacramento') === 'fuera', 'solo cambian las elegidas');
+  ok(await until(async () => hasRing(await ringOf('anide')), true), 'elegida: borde rojo (tras la transición)');
+  ok(!hasRing(await ringOf('sacramento')), 'no elegida: sin borde');
+  ok(await page.getByText('Quedan 2 de 2 paradas').count() === 1, 'resumen: quedan 2 de 2');
 
   // ---------- 1b. Enviar la ruta por WhatsApp ----------
   await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
@@ -65,26 +76,36 @@ async function until(fn, expected) {
   await page.screenshot({ path: `${SHOTS}/52-compartir.png` });
   await dlg().getByRole('button', { name: 'Cerrar' }).click();
 
-  // ---------- 1c. Notas de residencia: señal en la ruta y en el WhatsApp ----------
+  // ---------- 1c. Notas: se ven siempre, pero solo van al WhatsApp si la residencia se elige ----------
   ok(await page.locator('li[data-has-note]').count() === 0, 'sin notas: ninguna señal');
   await page.locator('li[data-residence="sacramento"] a').click();
   await page.getByLabel('Notas de Sacramento').fill('Recoger neveras vacías\nLlamar al llegar');
   await page.getByRole('navigation').getByRole('link', { name: 'Ruta' }).click(); // al salir se guarda
   await page.waitForSelector('li[data-residence]');
   const sac = page.locator('li[data-residence="sacramento"]');
-  ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: señal en la tarjeta');
+  ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: señal en la tarjeta aunque no esté elegida');
   ok(await sac.innerText().then((t) => /Recoger neveras vacías/.test(t)), 'nota: se ve el texto de la nota (recortado a 2 líneas)');
   ok(await sac.locator('.line-clamp-2').count() === 1, 'nota: limitada a 2 líneas');
-  ok(await status('sacramento') === 'nada', 'una nota no cambia el color (solo los encargos)');
+  ok(await status('sacramento') === 'fuera', 'una nota NO elige la residencia');
+  await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
+  const noSac = await dlg().getByLabel('Texto de la ruta').innerText();
+  ok(!/Sacramento|neveras/.test(noSac) && /_2 encargos · 2 paradas_$/.test(noSac), 'WhatsApp: una residencia con nota pero no elegida NO sale');
+  await dlg().getByRole('button', { name: 'Cerrar' }).click();
+
+  await page.getByRole('button', { name: 'Añadir Sacramento al reparto de hoy' }).click();
+  ok(await until(() => status('sacramento'), 'repartir'), 'elegida sin encargos: hay que pasar igual ("repartir")');
+  ok(await sac.innerText().then((t) => /Por visitar/.test(t)), 'texto "Por visitar"');
   await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
   ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: sigue visible al marcar la visita');
   await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
   await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
   const withNote = await dlg().getByLabel('Texto de la ruta').innerText();
-  ok(/\*1\. Sacramento\*\n📝 Recoger neveras vacías\n   Llamar al llegar\n\n\*2\. La Paz\* \(1\)/.test(withNote), 'WhatsApp: parada con solo nota incluida, con la nota completa');
+  ok(/\*1\. Sacramento\*\n📝 Recoger neveras vacías\n   Llamar al llegar\n\n\*2\. La Paz\* \(1\)/.test(withNote), 'WhatsApp: al elegirla sale con su nota completa');
   ok(/_2 encargos · 3 paradas_$/.test(withNote), 'WhatsApp: total con 3 paradas');
   await page.screenshot({ path: `${SHOTS}/53-compartir-nota.png` });
   await dlg().getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Quitar Sacramento del reparto de hoy' }).click();
+  ok(await until(() => status('sacramento'), 'fuera'), 'quitar del reparto');
 
   // ---------- 2. Arrastrar con ratón: Centro Querer (9.º) al principio ----------
   const from = await box(handle('Centro Querer'));
@@ -149,26 +170,27 @@ async function until(fn, expected) {
   await page.getByRole('button', { name: 'Visitada: Anide' }).click();
   ok(await until(() => status('anide'), 'quedan'), 'visitada con pendientes: aviso "quedan" (naranja)');
   ok(await page.locator('li[data-residence="anide"]').innerText().then((t) => /Visitada · queda 1/.test(t)), 'texto "Visitada · queda 1"');
+  await page.getByRole('button', { name: 'Añadir Sacramento al reparto de hoy' }).click();
   await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
-  ok(await until(() => status('sacramento'), 'hecha'), 'visitada sin pendientes: "hecha" (verde)');
-  await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
-  ok(await until(() => status('sacramento'), 'nada'), 'desmarcar');
+  ok(await until(() => status('sacramento'), 'hecha'), 'elegida, visitada y sin pendientes: "hecha" (verde)');
+  await page.getByRole('button', { name: 'Quitar Sacramento del reparto de hoy' }).click();
+  ok(await until(() => status('sacramento'), 'fuera'), 'quitar una visitada la saca del reparto');
+  await page.getByRole('button', { name: 'Añadir Sacramento al reparto de hoy' }).click();
+  ok(await until(() => status('sacramento'), 'repartir'), 'volver a añadirla empieza sin visitar');
+  await page.getByRole('button', { name: 'Quitar Sacramento del reparto de hoy' }).click();
   // Completar la tarea de Anide desde su ficha → pasa a verde
-  await page.locator('li[data-residence="anide"] a').click();
+  await page.locator('li[data-residence="anide"] a').first().click();
   await page.getByRole('checkbox', { name: 'Completar: Bolsas Anide' }).click();
   await open('residencias');
   ok(await until(() => status('anide'), 'hecha'), 'al completar sus tareas la visitada pasa a verde');
   await page.getByRole('button', { name: 'Visitada: La Paz' }).click();
   ok(await until(() => status('la-paz'), 'quedan'), 'La Paz visitada pero con pendiente: naranja');
   ok(await page.getByText('Todo repartido').count() === 0, 'sin "Todo repartido" mientras quede algo');
-  await page.locator('li[data-residence="la-paz"] a').click();
+  await page.locator('li[data-residence="la-paz"] a').first().click();
   await page.getByRole('checkbox', { name: 'Completar: Batidos La Paz' }).click();
   await open('residencias');
   ok(await until(() => page.getByText('Todo repartido. No se queda nada atrás.').count(), 1), 'todo repartido: aviso verde');
-  // Sin encargos pero con la nota de Sacramento: se sigue pudiendo enviar (solo la nota).
-  await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
-  ok(await until(() => dlg().getByLabel('Texto de la ruta').innerText().then((t) => /_0 encargos · 1 parada_$/.test(t)), true), 'sin encargos con nota: se envía solo la nota');
-  await dlg().getByRole('button', { name: 'Cerrar' }).click();
+  ok(await page.getByText(/Elige qué repartes hoy|Quedan/).count() === 0, 'resumen sin pendientes de reparto');
 
   // Vaciar la nota desde la ruta: doble toque; el primero caduca a los 3 s
   await page.getByRole('button', { name: 'Vaciar nota de Sacramento' }).click();
@@ -179,7 +201,6 @@ async function until(fn, expected) {
   await page.getByRole('button', { name: 'Vaciar nota de Sacramento' }).click();
   await page.getByRole('button', { name: 'Confirmar: vaciar nota de Sacramento' }).click();
   ok(await until(() => sac.getAttribute('data-has-note'), null), 'vaciar nota: la señal desaparece');
-  ok(await until(() => page.getByRole('button', { name: 'Enviar la ruta de hoy' }).count(), 0), 'sin encargos ni notas: no se ofrece enviar la ruta');
   await page.screenshot({ path: `${SHOTS}/50-ruta.png`, fullPage: true });
 
   // ---------- 7. Se conserva al recargar ----------
@@ -210,11 +231,13 @@ async function until(fn, expected) {
   await p.getByRole('dialog').getByRole('button', { name: /^Guardar/ }).click();
   await p.goto(BASE + '#/residencias'); await p.waitForSelector('li[data-residence]');
   await keyMove(p, 'El Pilar', 'ArrowUp', 6);
+  await p.getByRole('button', { name: 'Añadir El Pilar al reparto de hoy' }).click();
   await p.getByRole('button', { name: 'Visitada: El Pilar' }).click();
   const st = () => p.locator('li[data-residence="el-pilar"]').getAttribute('data-status');
-  ok(await until(st, 'quedan'), 'antes de medianoche: El Pilar visitada');
+  ok(await until(st, 'quedan'), 'antes de medianoche: El Pilar elegida y visitada');
   await p.clock.fastForward('10:00'); // 00:05
-  ok(await until(st, 'repartir'), 'tras medianoche: la marca se reinicia y vuelve a rojo (sigue pendiente)');
+  ok(await until(st, 'fuera'), 'tras medianoche: el reparto se vacía (nada elegido)');
+  ok(await until(() => p.locator('li[data-residence="el-pilar"]').innerText().then((t) => /1 encargo · hoy no/.test(t)), true), 'tras medianoche: el encargo sigue ahí, sin elegir');
   ok(await until(() => p.locator('li[data-residence]').evaluateAll((l) => l.map((x) => x.dataset.residence).indexOf('el-pilar')), 5), 'tras medianoche: el orden se mantiene');
   await dayCtx.close();
 

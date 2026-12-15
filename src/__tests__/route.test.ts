@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RESIDENCES } from '../data/residences';
-import { emptyRoute, orderResidences, stopStatus, toggleVisited, visitedToday } from '../domain/route';
+import { emptyRoute, normalizeRoute, orderResidences, selectedToday, stopStatus, toggleSelected, toggleVisited, visitedToday } from '../domain/route';
 import { makeBackup, parseBackup } from '../store/backup';
 import { createMemoryRepository, persistDiff } from '../store/repository';
 import { emptyState, reducer } from '../store/state';
@@ -42,19 +42,55 @@ describe('visitadas del día', () => {
   it('el reducer reordena y marca sin tocar las tareas', () => {
     let s = reducer(emptyState, { type: 'reorderRoute', order: ['la-paz', 'anide'] });
     s = reducer(s, { type: 'toggleVisited', residenceId: 'anide', today: '2026-12-09' });
-    expect(s.route).toEqual({ order: ['la-paz', 'anide'], visited: { date: '2026-12-09', ids: ['anide'] } });
+    expect(s.route).toEqual({ order: ['la-paz', 'anide'], selected: { date: '', ids: [] }, visited: { date: '2026-12-09', ids: ['anide'] } });
     expect(s.tasks).toBe(emptyState.tasks);
+  });
+});
+
+describe('elegir el reparto del día', () => {
+  it('cada día empieza sin nada elegido', () => {
+    expect(selectedToday(emptyRoute, '2026-12-15').size).toBe(0);
+    const ayer = toggleSelected(emptyRoute, 'anide', '2026-12-14');
+    expect(selectedToday(ayer, '2026-12-15').size).toBe(0);
+  });
+
+  it('añadir y quitar', () => {
+    let r = toggleSelected(emptyRoute, 'anide', '2026-12-15');
+    r = toggleSelected(r, 'la-paz', '2026-12-15');
+    expect([...selectedToday(r, '2026-12-15')]).toEqual(['anide', 'la-paz']);
+    r = toggleSelected(r, 'anide', '2026-12-15');
+    expect([...selectedToday(r, '2026-12-15')]).toEqual(['la-paz']);
+  });
+
+  it('quitar una residencia del reparto borra también su visita', () => {
+    let r = toggleSelected(emptyRoute, 'anide', '2026-12-15');
+    r = toggleVisited(r, 'anide', '2026-12-15');
+    r = toggleSelected(r, 'anide', '2026-12-15');
+    expect(visitedToday(r, '2026-12-15').size).toBe(0);
+    r = toggleSelected(r, 'anide', '2026-12-15'); // volver a añadirla empieza sin visitar
+    expect(visitedToday(r, '2026-12-15').has('anide')).toBe(false);
+  });
+
+  it('una ruta guardada por una versión anterior (sin selección) conserva el orden y empieza de cero', () => {
+    const old = { order: ['anide', 'la-paz'], visited: { date: '2026-12-15', ids: ['anide'] } };
+    expect(normalizeRoute(old)).toEqual({ order: ['anide', 'la-paz'], selected: { date: '', ids: [] }, visited: { date: '', ids: [] } });
+    expect(normalizeRoute(undefined)).toEqual(emptyRoute);
+    const current = { order: ['anide'], selected: { date: '2026-12-15', ids: ['anide'] }, visited: { date: '2026-12-15', ids: ['anide'] } };
+    expect(normalizeRoute(current)).toEqual(current);
   });
 });
 
 describe('estado de cada parada', () => {
   it.each([
-    [3, false, 'repartir'],
-    [3, true, 'quedan'],
-    [0, true, 'hecha'],
-    [0, false, 'nada'],
-  ] as const)('%i pendientes, visitada=%s → %s', (pending, visited, expected) => {
-    expect(stopStatus(pending, visited)).toBe(expected);
+    [3, false, false, 'fuera'],
+    [0, false, false, 'fuera'],
+    [3, false, true, 'fuera'], // visitada pero no elegida: no cuenta
+    [3, true, false, 'repartir'],
+    [0, true, false, 'repartir'], // elegida sin encargos: hay que pasar igual
+    [3, true, true, 'quedan'],
+    [0, true, true, 'hecha'],
+  ] as const)('%i pendientes, elegida=%s, visitada=%s → %s', (pending, selected, visited, expected) => {
+    expect(stopStatus(pending, selected, visited)).toBe(expected);
   });
 });
 
@@ -70,7 +106,7 @@ describe('persistencia y copia de la ruta', () => {
   });
 
   it('la copia incluye la ruta y la restaura', () => {
-    const route = { order: ['la-salud', 'anide'], visited: { date: '2026-12-09', ids: ['anide'] } };
+    const route = { order: ['la-salud', 'anide'], selected: { date: '2026-12-09', ids: ['anide', 'la-salud'] }, visited: { date: '2026-12-09', ids: ['anide'] } };
     const parsed = parseBackup(JSON.stringify(makeBackup({ ...emptyState, route }, '2026-12-09T10:00:00.000Z')));
     expect(parsed.state.route).toEqual(route);
   });
@@ -78,6 +114,11 @@ describe('persistencia y copia de la ruta', () => {
   it('una copia anterior (sin ruta) se restaura con la ruta por defecto', () => {
     const { route: _omit, ...old } = makeBackup(emptyState, '2026-12-09T10:00:00.000Z');
     expect(parseBackup(JSON.stringify(old)).state.route).toEqual(emptyRoute);
+  });
+
+  it('una copia de v0.7 (ruta sin selección) se restaura sin nada elegido', () => {
+    const v07 = { ...makeBackup(emptyState, '2026-12-09T10:00:00.000Z'), route: { order: ['anide'], visited: { date: '2026-12-09', ids: [] } } };
+    expect(parseBackup(JSON.stringify(v07)).state.route).toEqual({ order: ['anide'], selected: { date: '', ids: [] }, visited: { date: '', ids: [] } });
   });
 
   it('rechaza una ruta con residencias desconocidas', () => {
