@@ -11,8 +11,8 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Check, CircleCheckBig, GripVertical, MessageCircle, NotebookPen, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { Check, CircleCheckBig, GripVertical, MessageCircle, NotebookPen, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { ResidenceBadge } from '../components/ResidenceBadge';
@@ -163,60 +163,92 @@ function Stop({
       data-has-note={note ? 'true' : undefined}
     >
       <div
-        className={`flex items-center gap-1.5 rounded-3xl py-2.5 pl-1 pr-2.5 shadow-sm transition-shadow ${st.card} ${
+        className={`flex flex-col rounded-3xl py-2.5 pl-1 pr-2.5 shadow-sm transition-shadow ${st.card} ${
           isDragging ? 'scale-[1.02] shadow-xl' : ''
         }`}
       >
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          aria-label={`Mover ${r.name} (posición ${index + 1})`}
-          className="grid h-12 w-9 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-400 active:cursor-grabbing"
-        >
-          <GripVertical className="size-5" />
-        </button>
-        <Link to={`/residencias/${r.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-1">
-          <span className="relative">
-            <ResidenceBadge residence={r} size={46} />
-            <span
-              aria-hidden
-              className="absolute -left-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-800 text-[0.7rem] font-extrabold text-white"
-            >
-              {index + 1}
-            </span>
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-lg font-extrabold" style={{ color: r.color.ink }}>
-              {r.name}
-            </span>
-            <span className={`flex items-center gap-1 text-sm font-bold ${st.text}`}>
-              {status === 'quedan' && <TriangleAlert className="size-4 shrink-0" aria-hidden />}
-              {statusText(status, pending)}
-            </span>
-            {note && (
-              // Señal de nota: se ve siempre, también al marcar la visita, para no pasarla por alto.
-              <span className="mt-1 flex items-start gap-1 rounded-lg bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">
-                <NotebookPen className="mt-px size-3.5 shrink-0" aria-hidden />
-                <span className="line-clamp-2 break-words">
-                  <span className="sr-only">Nota: </span>
-                  {note.split('\n')[0]}
-                </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Mover ${r.name} (posición ${index + 1})`}
+            className="grid h-12 w-9 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-400 active:cursor-grabbing"
+          >
+            <GripVertical className="size-5" />
+          </button>
+          <Link to={`/residencias/${r.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-1">
+            <span className="relative">
+              <ResidenceBadge residence={r} size={46} />
+              <span
+                aria-hidden
+                className="absolute -left-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-800 text-[0.7rem] font-extrabold text-white"
+              >
+                {index + 1}
               </span>
-            )}
-          </span>
-        </Link>
-        <button
-          type="button"
-          onClick={() => toggleVisited(r.id)}
-          aria-pressed={visited}
-          aria-label={`Visitada: ${r.name}`}
-          className={`grid size-12 shrink-0 place-items-center rounded-full transition active:scale-90 ${st.check}`}
-        >
-          <Check className="size-6" strokeWidth={3} />
-        </button>
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-lg font-extrabold" style={{ color: r.color.ink }}>
+                {r.name}
+              </span>
+              <span className={`flex items-center gap-1 text-sm font-bold ${st.text}`}>
+                {status === 'quedan' && <TriangleAlert className="size-4 shrink-0" aria-hidden />}
+                {statusText(status, pending)}
+              </span>
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => toggleVisited(r.id)}
+            aria-pressed={visited}
+            aria-label={`Visitada: ${r.name}`}
+            className={`grid size-12 shrink-0 place-items-center rounded-full transition active:scale-90 ${st.check}`}
+          >
+            <Check className="size-6" strokeWidth={3} />
+          </button>
+        </div>
+        {note && <NoteRow residence={r} note={note} />}
       </div>
     </li>
+  );
+}
+
+/**
+ * Señal de nota de la residencia: se ve siempre, también al marcar la visita, para no
+ * pasarla por alto. La ✕ la vacía con doble toque (el primero pide confirmación 3 s).
+ */
+function NoteRow({ residence: r, note }: { residence: Residence; note: string }) {
+  const { saveNote } = useData();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
+
+  return (
+    <div className="mt-1 flex items-start gap-1.5 pl-10">
+      <Link
+        to={`/residencias/${r.id}`}
+        className="flex min-w-0 flex-1 items-start gap-1 rounded-lg bg-amber-100 px-1.5 py-1 text-xs font-semibold text-amber-900"
+      >
+        <NotebookPen className="mt-px size-3.5 shrink-0" aria-hidden />
+        <span className="line-clamp-2 break-words">
+          <span className="sr-only">Nota: </span>
+          {note}
+        </span>
+      </Link>
+      <button
+        type="button"
+        onClick={() => (armed ? saveNote(r.id, '') : setArmed(true))}
+        aria-label={armed ? `Confirmar: vaciar nota de ${r.name}` : `Vaciar nota de ${r.name}`}
+        className={`grid h-8 shrink-0 place-items-center rounded-lg text-xs font-bold transition active:scale-95 ${
+          armed ? 'bg-red-600 px-2.5 text-white' : 'w-8 bg-amber-100 text-amber-900'
+        }`}
+      >
+        {armed ? '¿Vaciar?' : <X className="size-4" strokeWidth={2.5} />}
+      </button>
+    </div>
   );
 }

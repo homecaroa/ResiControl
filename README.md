@@ -135,3 +135,5 @@ src/
   residencia (📝, hasta 2 líneas) también tras marcarla como visitada. El mensaje incluye la nota completa
   bajo cada parada, y una residencia con nota pero sin encargos también es parada. La nota no cambia el
   color (que depende solo de los encargos).
+  La ✕ junto a la nota la vacía desde la ruta con doble toque (el primero pide confirmación y caduca a
+  los 3 s, como el borrado de tareas). Las notas no se borran solas.

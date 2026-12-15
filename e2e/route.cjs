@@ -73,7 +73,8 @@ async function until(fn, expected) {
   await page.waitForSelector('li[data-residence]');
   const sac = page.locator('li[data-residence="sacramento"]');
   ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: señal en la tarjeta');
-  ok(await sac.innerText().then((t) => /Recoger neveras vacías/.test(t) && !/Llamar al llegar/.test(t)), 'nota: se ve la primera línea');
+  ok(await sac.innerText().then((t) => /Recoger neveras vacías/.test(t)), 'nota: se ve el texto de la nota (recortado a 2 líneas)');
+  ok(await sac.locator('.line-clamp-2').count() === 1, 'nota: limitada a 2 líneas');
   ok(await status('sacramento') === 'nada', 'una nota no cambia el color (solo los encargos)');
   await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
   ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: sigue visible al marcar la visita');
@@ -119,10 +120,19 @@ async function until(fn, expected) {
   ok(await until(order, before), 'deslizar fuera del asa no reordena');
 
   // ---------- 4. Teclado (accesibilidad) ----------
-  // Pausas entre teclas: tras activar, dnd-kit mide la lista (una persona nunca teclea en el mismo milisegundo).
-  const keys = async (pg, ...ks) => { for (const k of ks) { await pg.keyboard.press(k); await pg.waitForTimeout(200); } };
-  await handle('Centro Querer').focus();
-  await keys(page, 'Space', 'ArrowDown', 'Space');
+  // Mover con teclado esperando a los anuncios de accesibilidad (no a tiempos fijos): al activar,
+  // dnd-kit desplaza la lista; una flecha durante ese desplazamiento podía contar una posición de más.
+  const live = (pg) => pg.locator('[aria-live]').allInnerTexts().then((t) => t.join(' '));
+  async function keyMove(pg, name, arrow, expectedPos) {
+    await pg.getByRole('button', { name: new RegExp('^Mover ' + name + ' ') }).focus();
+    await pg.keyboard.press('Space');
+    await until(() => live(pg).then((t) => t.includes(`${name} en la posición`)), true);
+    await pg.waitForTimeout(400); // fin del desplazamiento suave
+    await pg.keyboard.press(arrow);
+    await until(() => live(pg).then((t) => t.includes(`${name} en la posición ${expectedPos}.`)), true);
+    await pg.keyboard.press('Space');
+  }
+  await keyMove(page, 'Centro Querer', 'ArrowDown', 2);
   ok(await until(order, ['la-paz', 'centro-querer', 'tulipanes', 'sacramento', ...DEFAULT.slice(3, 8)]), 'teclado: espacio + flecha mueve una posición');
   const finalOrder = await order();
 
@@ -159,12 +169,27 @@ async function until(fn, expected) {
   await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
   ok(await until(() => dlg().getByLabel('Texto de la ruta').innerText().then((t) => /_0 encargos · 1 parada_$/.test(t)), true), 'sin encargos con nota: se envía solo la nota');
   await dlg().getByRole('button', { name: 'Cerrar' }).click();
+
+  // Vaciar la nota desde la ruta: doble toque; el primero caduca a los 3 s
+  await page.getByRole('button', { name: 'Vaciar nota de Sacramento' }).click();
+  ok(await until(() => page.getByRole('button', { name: 'Confirmar: vaciar nota de Sacramento' }).count(), 1), 'vaciar nota: el primer toque pide confirmación');
+  await page.waitForTimeout(3300);
+  ok(await until(() => page.getByRole('button', { name: 'Vaciar nota de Sacramento' }).count(), 1), 'vaciar nota: sin confirmar en 3 s, se cancela');
+  ok(await sac.getAttribute('data-has-note') === 'true', 'vaciar nota: cancelar no borra nada');
+  await page.getByRole('button', { name: 'Vaciar nota de Sacramento' }).click();
+  await page.getByRole('button', { name: 'Confirmar: vaciar nota de Sacramento' }).click();
+  ok(await until(() => sac.getAttribute('data-has-note'), null), 'vaciar nota: la señal desaparece');
+  ok(await until(() => page.getByRole('button', { name: 'Enviar la ruta de hoy' }).count(), 0), 'sin encargos ni notas: no se ofrece enviar la ruta');
   await page.screenshot({ path: `${SHOTS}/50-ruta.png`, fullPage: true });
 
   // ---------- 7. Se conserva al recargar ----------
   await page.reload(); await page.waitForSelector('nav');
   ok(await until(order, finalOrder), 'tras recargar: orden conservado');
   ok(await until(() => status('anide'), 'hecha'), 'tras recargar: marcas del día conservadas');
+  ok(await page.locator('li[data-has-note]').count() === 0, 'tras recargar: la nota vaciada sigue vacía');
+  await page.locator('li[data-residence="sacramento"] a').first().click();
+  ok(await until(() => page.getByLabel('Notas de Sacramento').inputValue(), ''), 'la ficha de Sacramento tiene la nota vacía');
+  await open('residencias');
 
   // ---------- 8. Móvil pequeño ----------
   await page.setViewportSize({ width: 360, height: 640 });
@@ -184,8 +209,7 @@ async function until(fn, expected) {
   await p.getByRole('dialog').getByRole('button', { name: 'Otros', exact: true }).click();
   await p.getByRole('dialog').getByRole('button', { name: /^Guardar/ }).click();
   await p.goto(BASE + '#/residencias'); await p.waitForSelector('li[data-residence]');
-  await p.getByRole('button', { name: 'Mover El Pilar (posición 7)' }).focus();
-  await keys(p, 'Space', 'ArrowUp', 'Space');
+  await keyMove(p, 'El Pilar', 'ArrowUp', 6);
   await p.getByRole('button', { name: 'Visitada: El Pilar' }).click();
   const st = () => p.locator('li[data-residence="el-pilar"]').getAttribute('data-status');
   ok(await until(st, 'quedan'), 'antes de medianoche: El Pilar visitada');
