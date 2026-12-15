@@ -56,13 +56,33 @@ async function until(fn, expected) {
   ok(/^🚚 \*Ruta · .+\*/.test(preview), 'texto: cabecera con la fecha');
   ok(/\*1\. La Paz\* \(1\)\n• Batidos La Paz _\(Otros\)_\n\n\*2\. Anide\* \(1\)\n• Bolsas Anide _\(Otros\)_/.test(preview), 'texto: paradas en orden con sus encargos');
   ok(!/Sacramento/.test(preview), 'texto: no incluye residencias sin encargos');
-  ok(/_2 encargos en 2 residencias_$/.test(preview), 'texto: total');
+  ok(/_2 encargos · 2 paradas_$/.test(preview), 'texto: total');
   const href = await dlg().getByRole('link', { name: 'Enviar por WhatsApp' }).getAttribute('href');
   ok(href.startsWith('https://wa.me/?text=') && decodeURIComponent(href.slice(20)) === preview, 'enlace de WhatsApp con el mismo texto');
   await dlg().getByRole('button', { name: 'Copiar' }).click();
   ok(await until(() => page.getByText('Texto copiado.', { exact: false }).count(), 1), 'copiar: aviso');
   ok(await page.evaluate(() => navigator.clipboard.readText()) === preview, 'copiar: el portapapeles tiene el texto');
   await page.screenshot({ path: `${SHOTS}/52-compartir.png` });
+  await dlg().getByRole('button', { name: 'Cerrar' }).click();
+
+  // ---------- 1c. Notas de residencia: señal en la ruta y en el WhatsApp ----------
+  ok(await page.locator('li[data-has-note]').count() === 0, 'sin notas: ninguna señal');
+  await page.locator('li[data-residence="sacramento"] a').click();
+  await page.getByLabel('Notas de Sacramento').fill('Recoger neveras vacías\nLlamar al llegar');
+  await page.getByRole('navigation').getByRole('link', { name: 'Ruta' }).click(); // al salir se guarda
+  await page.waitForSelector('li[data-residence]');
+  const sac = page.locator('li[data-residence="sacramento"]');
+  ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: señal en la tarjeta');
+  ok(await sac.innerText().then((t) => /Recoger neveras vacías/.test(t) && !/Llamar al llegar/.test(t)), 'nota: se ve la primera línea');
+  ok(await status('sacramento') === 'nada', 'una nota no cambia el color (solo los encargos)');
+  await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
+  ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: sigue visible al marcar la visita');
+  await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
+  await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
+  const withNote = await dlg().getByLabel('Texto de la ruta').innerText();
+  ok(/\*1\. Sacramento\*\n📝 Recoger neveras vacías\n   Llamar al llegar\n\n\*2\. La Paz\* \(1\)/.test(withNote), 'WhatsApp: parada con solo nota incluida, con la nota completa');
+  ok(/_2 encargos · 3 paradas_$/.test(withNote), 'WhatsApp: total con 3 paradas');
+  await page.screenshot({ path: `${SHOTS}/53-compartir-nota.png` });
   await dlg().getByRole('button', { name: 'Cerrar' }).click();
 
   // ---------- 2. Arrastrar con ratón: Centro Querer (9.º) al principio ----------
@@ -135,7 +155,10 @@ async function until(fn, expected) {
   await page.getByRole('checkbox', { name: 'Completar: Batidos La Paz' }).click();
   await open('residencias');
   ok(await until(() => page.getByText('Todo repartido. No se queda nada atrás.').count(), 1), 'todo repartido: aviso verde');
-  ok(await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).count() === 0, 'sin encargos: no se ofrece enviar la ruta');
+  // Sin encargos pero con la nota de Sacramento: se sigue pudiendo enviar (solo la nota).
+  await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
+  ok(await until(() => dlg().getByLabel('Texto de la ruta').innerText().then((t) => /_0 encargos · 1 parada_$/.test(t)), true), 'sin encargos con nota: se envía solo la nota');
+  await dlg().getByRole('button', { name: 'Cerrar' }).click();
   await page.screenshot({ path: `${SHOTS}/50-ruta.png`, fullPage: true });
 
   // ---------- 7. Se conserva al recargar ----------

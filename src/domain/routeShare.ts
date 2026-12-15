@@ -4,25 +4,41 @@ import { byDueDate, isPending } from '../lib/tasks';
 import { plural } from '../lib/text';
 import type { DateKey, Residence, Task } from './types';
 
+/** Nota de la residencia sin espacios sobrantes; '' si está vacía. */
+export function residenceNote(notes: Readonly<Record<string, string>>, residenceId: string): string {
+  return (notes[residenceId] ?? '').trim();
+}
+
 /**
  * Texto de la ruta del día para enviar por WhatsApp (formato: *negrita*, _cursiva_).
- * Solo las residencias con encargos pendientes, en el orden de la ruta y numeradas
- * como paradas. Devuelve null si no hay nada pendiente.
+ * Paradas = residencias con encargos pendientes o con nota, en el orden de la ruta.
+ * Devuelve null si no hay ninguna.
  */
-export function routeShareText(residences: readonly Residence[], tasks: readonly Task[], today: DateKey, dateLabel: string): string | null {
+export function routeShareText(
+  residences: readonly Residence[],
+  tasks: readonly Task[],
+  notes: Readonly<Record<string, string>>,
+  today: DateKey,
+  dateLabel: string,
+): string | null {
   const stops = residences
-    .map((r) => ({ r, items: tasks.filter((t) => t.residenceId === r.id && isPending(t)).sort(byDueDate) }))
-    .filter((s) => s.items.length > 0);
+    .map((r) => ({
+      r,
+      note: residenceNote(notes, r.id),
+      items: tasks.filter((t) => t.residenceId === r.id && isPending(t)).sort(byDueDate),
+    }))
+    .filter((s) => s.items.length > 0 || s.note !== '');
   if (stops.length === 0) return null;
 
   const lines = [`🚚 *Ruta · ${dateLabel}*`, ''];
-  stops.forEach(({ r, items }, i) => {
-    lines.push(`*${i + 1}. ${r.name}* (${items.length})`);
+  stops.forEach(({ r, note, items }, i) => {
+    lines.push(`*${i + 1}. ${r.name}*${items.length > 0 ? ` (${items.length})` : ''}`);
+    if (note) lines.push(`📝 ${note.split(/\s*\n\s*/).filter(Boolean).join('\n   ')}`);
     for (const t of items) lines.push(...taskLines(t, today));
     lines.push('');
   });
   const total = stops.reduce((n, s) => n + s.items.length, 0);
-  lines.push(`_${plural(total, 'encargo', 'encargos')} en ${plural(stops.length, 'residencia', 'residencias')}_`);
+  lines.push(`_${plural(total, 'encargo', 'encargos')} · ${plural(stops.length, 'parada', 'paradas')}_`);
   return lines.join('\n');
 }
 

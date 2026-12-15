@@ -11,13 +11,13 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Check, CircleCheckBig, GripVertical, MessageCircle, TriangleAlert } from 'lucide-react';
+import { Check, CircleCheckBig, GripVertical, MessageCircle, NotebookPen, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { ResidenceBadge } from '../components/ResidenceBadge';
 import { stopStatus, visitedToday, type StopStatus } from '../domain/route';
-import { routeShareText } from '../domain/routeShare';
+import { residenceNote, routeShareText } from '../domain/routeShare';
 import { ShareRouteSheet } from '../features/route-share/ShareRouteSheet';
 import type { Residence } from '../domain/types';
 import { formatLongDate, plural } from '../lib';
@@ -50,15 +50,15 @@ function statusText(status: StopStatus, pending: number): string {
 
 export function RoutePage() {
   const residences = useRouteOrder();
-  const { route, today, tasks, reorderRoute } = useData();
+  const { route, today, tasks, notes, reorderRoute } = useData();
   const [sharing, setSharing] = useState(false);
-  const shareText = routeShareText(residences, tasks, today, formatLongDate(new Date()));
+  const shareText = routeShareText(residences, tasks, notes, today, formatLongDate(new Date()));
   const { pendingByResidence } = useTaskViews();
   const visited = visitedToday(route, today);
 
   const stops = residences.map((r) => {
     const pending = pendingByResidence.get(r.id) ?? 0;
-    return { residence: r, pending, status: stopStatus(pending, visited.has(r.id)) };
+    return { residence: r, pending, note: residenceNote(notes, r.id), status: stopStatus(pending, visited.has(r.id)) };
   });
   const left = stops.filter((s) => s.status === 'repartir' || s.status === 'quedan').length;
 
@@ -135,7 +135,19 @@ export function RoutePage() {
   );
 }
 
-function Stop({ residence: r, pending, status, index }: { residence: Residence; pending: number; status: StopStatus; index: number }) {
+function Stop({
+  residence: r,
+  pending,
+  note,
+  status,
+  index,
+}: {
+  residence: Residence;
+  pending: number;
+  note: string;
+  status: StopStatus;
+  index: number;
+}) {
   const { toggleVisited } = useData();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: r.id });
   const st = STYLE[status];
@@ -148,6 +160,7 @@ function Stop({ residence: r, pending, status, index }: { residence: Residence; 
       className={`relative ${isDragging ? 'z-10' : ''}`}
       data-status={status}
       data-residence={r.id}
+      data-has-note={note ? 'true' : undefined}
     >
       <div
         className={`flex items-center gap-1.5 rounded-3xl py-2.5 pl-1 pr-2.5 shadow-sm transition-shadow ${st.card} ${
@@ -182,6 +195,16 @@ function Stop({ residence: r, pending, status, index }: { residence: Residence; 
               {status === 'quedan' && <TriangleAlert className="size-4 shrink-0" aria-hidden />}
               {statusText(status, pending)}
             </span>
+            {note && (
+              // Señal de nota: se ve siempre, también al marcar la visita, para no pasarla por alto.
+              <span className="mt-1 flex items-start gap-1 rounded-lg bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">
+                <NotebookPen className="mt-px size-3.5 shrink-0" aria-hidden />
+                <span className="line-clamp-2 break-words">
+                  <span className="sr-only">Nota: </span>
+                  {note.split('\n')[0]}
+                </span>
+              </span>
+            )}
           </span>
         </Link>
         <button

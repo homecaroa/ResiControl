@@ -131,4 +131,7 @@ src/
   numeración cuenta solo esas paradas), y sus encargos (urgentes marcados, atrasadas con fecha, notas
   de la tarea). Se ve antes de enviarlo; se envía con `wa.me/?text=` (WhatsApp elige el chat), se copia
   o se comparte con otras apps (Web Share, si el móvil lo ofrece). El texto solo sale del móvil al pulsar.
-  Las notas de residencia no se incluyen.
+- **Notas de residencia en la ruta y en el WhatsApp:** cada tarjeta de la ruta muestra la nota de la
+  residencia (📝, hasta 2 líneas) también tras marcarla como visitada. El mensaje incluye la nota completa
+  bajo cada parada, y una residencia con nota pero sin encargos también es parada. La nota no cambia el
+  color (que depende solo de los encargos).

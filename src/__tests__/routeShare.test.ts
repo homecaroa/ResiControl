@@ -23,7 +23,7 @@ describe('texto de la ruta para WhatsApp', () => {
       task('sacramento', 'tarjetas', 'Tarjetas', '2026-12-10'), // atrasada
       withStatus(task('anide', 'otros', 'Ya hecho'), 'completada', T), // no pendiente: Anide no sale
     ];
-    expect(routeShareText(order, tasks, TODAY, 'Viernes, 11 de diciembre')).toBe(
+    expect(routeShareText(order, tasks, {}, TODAY, 'Viernes, 11 de diciembre')).toBe(
       [
         '🚚 *Ruta · Viernes, 11 de diciembre*',
         '',
@@ -36,13 +36,38 @@ describe('texto de la ruta para WhatsApp', () => {
         '• Tarjetas · atrasada desde ayer',
         '• Pañales',
         '',
-        '_4 encargos en 2 residencias_',
+        '_4 encargos · 2 paradas_',
       ].join('\n'),
     );
   });
 
-  it('sin pendientes devuelve null', () => {
-    expect(routeShareText(order, [withStatus(task('anide', 'otros', 'X'), 'cancelada', T)], TODAY, 'Hoy')).toBeNull();
+  it('sin pendientes ni notas devuelve null (una nota en blanco no cuenta)', () => {
+    expect(routeShareText(order, [withStatus(task('anide', 'otros', 'X'), 'cancelada', T)], { anide: '  \n ' }, TODAY, 'Hoy')).toBeNull();
+  });
+
+  it('incluye la nota de la residencia y las paradas que solo tienen nota', () => {
+    const text = routeShareText(
+      order,
+      [task('sacramento', 'otros', 'Cajas')],
+      { 'la-paz': 'Recoger neveras vacías', sacramento: '  Entrada por garaje\n\nLlamar al llegar ' },
+      TODAY,
+      'Hoy',
+    );
+    expect(text).toBe(
+      [
+        '🚚 *Ruta · Hoy*',
+        '',
+        '*1. La Paz*',
+        '📝 Recoger neveras vacías',
+        '',
+        '*2. Sacramento* (1)',
+        '📝 Entrada por garaje',
+        '   Llamar al llegar',
+        '• Cajas _(Otros)_',
+        '',
+        '_1 encargo · 2 paradas_',
+      ].join('\n'),
+    );
   });
 
   it('el enlace de WhatsApp lleva el texto codificado', () => {
