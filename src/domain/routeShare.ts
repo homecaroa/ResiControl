@@ -35,7 +35,6 @@ export function routeShareText(
   stops.forEach(({ r, items }, i) => {
     lines.push(`*${i + 1}. ${r.name}*${items.length > 0 ? ` (${items.length})` : ''}`);
     for (const t of items) lines.push(taskLine(t, today));
-    if (items.length === 0) lines.push('_sin encargos_');
     lines.push('');
   });
   const total = stops.reduce((n, s) => n + s.items.length, 0);

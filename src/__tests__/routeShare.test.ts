@@ -50,9 +50,9 @@ describe('texto de la ruta para WhatsApp', () => {
     expect(text).not.toMatch(/Anide|Sacramento|Fuera/);
   });
 
-  it('una elegida sin encargos sale como parada "sin encargos"', () => {
+  it('una elegida sin encargos sale solo con su nombre', () => {
     const text = routeShareText(order, [], new Set(['anide']), TODAY, 'Hoy');
-    expect(text).toBe(['🚚 *Ruta · Hoy*', '', '*1. Anide*', '_sin encargos_', '', '_0 encargos · 1 parada_'].join('\n'));
+    expect(text).toBe(['🚚 *Ruta · Hoy*', '', '*1. Anide*', '', '_0 encargos · 1 parada_'].join('\n'));
   });
 
   it('nunca incluye notas: ni de la residencia (no son parámetro) ni de los encargos', () => {

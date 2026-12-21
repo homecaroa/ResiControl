@@ -141,7 +141,7 @@ Decisión del usuario: tener encargos o una nota **no** significa que se reparta
 - **Cada día empieza sin nada elegido.** En la Ruta, "Añadir" mete una residencia en el reparto de hoy;
   "Quitar" la saca (y borra su visita). Se elige por residencia: van todos sus encargos.
 - **Solo las elegidas** tienen color (rojo por visitar, naranja visitada con encargos, verde repartida),
-  cuentan en el resumen y salen en el WhatsApp. Una elegida sin encargos sale como "sin encargos".
+  cuentan en el resumen y salen en el WhatsApp. Una elegida sin encargos sale solo con su nombre.
 - **Las no elegidas** se ven atenuadas (solo distintivo y nombre: el aviso "N encargos · hoy no" mantiene
   contraste) y su nota sigue visible.
 - **Datos:** `route.selected` (ids + fecha). Las rutas guardadas o copias de v0.7 no lo tienen: se conserva

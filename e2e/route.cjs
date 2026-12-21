@@ -100,7 +100,8 @@ async function until(fn, expected) {
   await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
   await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
   const withNote = await dlg().getByLabel('Texto de la ruta').innerText();
-  ok(/\*1\. Sacramento\*\n_sin encargos_\n\n\*2\. La Paz\* \(1\)/.test(withNote), 'WhatsApp: al elegirla sale como parada, sin encargos');
+  ok(/\*1\. Sacramento\*\n\n\*2\. La Paz\* \(1\)/.test(withNote), 'WhatsApp: al elegirla sale como parada, solo el nombre');
+  ok(!/sin encargos/.test(withNote), 'WhatsApp: no pone "sin encargos"');
   ok(!/📝|↳|neveras|Llamar al llegar/.test(withNote), 'WhatsApp: no lleva ninguna nota');
   ok(/_2 encargos · 3 paradas_$/.test(withNote), 'WhatsApp: total con 3 paradas');
   await page.screenshot({ path: `${SHOTS}/53-compartir-nota.png` });
