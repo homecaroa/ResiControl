@@ -12,13 +12,13 @@ export function residenceNote(notes: Readonly<Record<string, string>>, residence
 /**
  * Texto de la ruta del día para enviar por WhatsApp (formato: *negrita*, _cursiva_).
  * Paradas = solo las residencias ELEGIDAS para el reparto de hoy, en el orden de la
- * ruta, con sus encargos pendientes y su nota. Tener encargos o nota no basta.
- * Devuelve null si no se ha elegido ninguna.
+ * ruta, con sus encargos pendientes. Tener encargos o nota no basta.
+ * Sin notas (ni de la residencia ni de los encargos): el texto sale del móvil y
+ * las notas son de uso personal. Devuelve null si no se ha elegido ninguna.
  */
 export function routeShareText(
   residences: readonly Residence[],
   tasks: readonly Task[],
-  notes: Readonly<Record<string, string>>,
   selected: ReadonlySet<string>,
   today: DateKey,
   dateLabel: string,
@@ -27,17 +27,15 @@ export function routeShareText(
     .filter((r) => selected.has(r.id))
     .map((r) => ({
       r,
-      note: residenceNote(notes, r.id),
       items: tasks.filter((t) => t.residenceId === r.id && isPending(t)).sort(byDueDate),
     }));
   if (stops.length === 0) return null;
 
   const lines = [`🚚 *Ruta · ${dateLabel}*`, ''];
-  stops.forEach(({ r, note, items }, i) => {
+  stops.forEach(({ r, items }, i) => {
     lines.push(`*${i + 1}. ${r.name}*${items.length > 0 ? ` (${items.length})` : ''}`);
-    if (note) lines.push(`📝 ${note.split(/\s*\n\s*/).filter(Boolean).join('\n   ')}`);
-    for (const t of items) lines.push(...taskLines(t, today));
-    if (!note && items.length === 0) lines.push('_sin encargos_');
+    for (const t of items) lines.push(taskLine(t, today));
+    if (items.length === 0) lines.push('_sin encargos_');
     lines.push('');
   });
   const total = stops.reduce((n, s) => n + s.items.length, 0);
@@ -45,7 +43,7 @@ export function routeShareText(
   return lines.join('\n');
 }
 
-function taskLines(t: Task, today: DateKey): string[] {
+function taskLine(t: Task, today: DateKey): string {
   const category = getCategory(t.categoryId).label;
   let line = '• ';
   if (t.priority === 'alta') line += '⚠️ *URGENTE* ';
@@ -53,9 +51,7 @@ function taskLines(t: Task, today: DateKey): string[] {
   // La descripción por defecto es el nombre de la categoría: no repetirla.
   if (t.title !== category) line += ` _(${category})_`;
   if (t.dueDate < today) line += ` · atrasada desde ${formatRelativeDay(t.dueDate, today).toLowerCase()}`;
-  const out = [line];
-  if (t.notes) out.push(`   ↳ ${t.notes.replace(/\s*\n\s*/g, ' ')}`);
-  return out;
+  return line;
 }
 
 /** Enlace que abre WhatsApp con el texto listo para elegir el chat. */

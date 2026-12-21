@@ -23,13 +23,12 @@ describe('texto de la ruta para WhatsApp', () => {
       task('sacramento', 'tarjetas', 'Tarjetas', '2026-12-10'), // atrasada
       withStatus(task('anide', 'otros', 'Ya hecho'), 'completada', T), // no pendiente: Anide no sale
     ];
-    expect(routeShareText(order, tasks, {}, new Set(['la-paz', 'sacramento']), TODAY, 'Viernes, 11 de diciembre')).toBe(
+    expect(routeShareText(order, tasks, new Set(['la-paz', 'sacramento']), TODAY, 'Viernes, 11 de diciembre')).toBe(
       [
         '🚚 *Ruta · Viernes, 11 de diciembre*',
         '',
         '*1. La Paz* (2)',
         '• ⚠️ *URGENTE* Insulina nevera _(Artículos de frío)_',
-        '   ↳ Dejar en recepción',
         '• Batidos fresa _(Batidos)_',
         '',
         '*2. Sacramento* (2)',
@@ -41,45 +40,25 @@ describe('texto de la ruta para WhatsApp', () => {
     );
   });
 
-  it('sin residencias elegidas devuelve null aunque haya encargos y notas', () => {
-    expect(routeShareText(order, [task('anide', 'otros', 'X')], { 'la-paz': 'Nota' }, new Set(), TODAY, 'Hoy')).toBeNull();
+  it('sin residencias elegidas devuelve null aunque haya encargos', () => {
+    expect(routeShareText(order, [task('anide', 'otros', 'X')], new Set(), TODAY, 'Hoy')).toBeNull();
   });
 
-  it('solo las elegidas: una con encargos o nota pero no elegida no sale', () => {
-    const text = routeShareText(order, [task('anide', 'otros', 'Fuera'), task('la-paz', 'otros', 'Dentro')], { sacramento: 'Nota fuera' }, new Set(['la-paz']), TODAY, 'Hoy');
+  it('solo las elegidas: una con encargos pero no elegida no sale', () => {
+    const text = routeShareText(order, [task('anide', 'otros', 'Fuera'), task('la-paz', 'otros', 'Dentro')], new Set(['la-paz']), TODAY, 'Hoy');
     expect(text).toContain('*1. La Paz* (1)');
-    expect(text).not.toMatch(/Anide|Sacramento|Fuera|Nota fuera/);
+    expect(text).not.toMatch(/Anide|Sacramento|Fuera/);
   });
 
-  it('una elegida sin encargos ni nota sale como parada "sin encargos"', () => {
-    const text = routeShareText(order, [], { anide: '  ' }, new Set(['anide']), TODAY, 'Hoy');
+  it('una elegida sin encargos sale como parada "sin encargos"', () => {
+    const text = routeShareText(order, [], new Set(['anide']), TODAY, 'Hoy');
     expect(text).toBe(['🚚 *Ruta · Hoy*', '', '*1. Anide*', '_sin encargos_', '', '_0 encargos · 1 parada_'].join('\n'));
   });
 
-  it('incluye la nota de las elegidas (también si solo tienen nota)', () => {
-    const text = routeShareText(
-      order,
-      [task('sacramento', 'otros', 'Cajas')],
-      { 'la-paz': 'Recoger neveras vacías', sacramento: '  Entrada por garaje\n\nLlamar al llegar ' },
-      new Set(['la-paz', 'sacramento']),
-      TODAY,
-      'Hoy',
-    );
-    expect(text).toBe(
-      [
-        '🚚 *Ruta · Hoy*',
-        '',
-        '*1. La Paz*',
-        '📝 Recoger neveras vacías',
-        '',
-        '*2. Sacramento* (1)',
-        '📝 Entrada por garaje',
-        '   Llamar al llegar',
-        '• Cajas _(Otros)_',
-        '',
-        '_1 encargo · 2 paradas_',
-      ].join('\n'),
-    );
+  it('nunca incluye notas: ni de la residencia (no son parámetro) ni de los encargos', () => {
+    const text = routeShareText(order, [urgent(task('la-paz', 'otros', 'Cajas'), 'Nota privada')], new Set(['la-paz']), TODAY, 'Hoy');
+    expect(text).toBe(['🚚 *Ruta · Hoy*', '', '*1. La Paz* (1)', '• ⚠️ *URGENTE* Cajas _(Otros)_', '', '_1 encargo · 1 parada_'].join('\n'));
+    expect(text).not.toMatch(/Nota privada|↳|📝/);
   });
 
   it('el enlace de WhatsApp lleva el texto codificado', () => {

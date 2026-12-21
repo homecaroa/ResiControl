@@ -76,7 +76,7 @@ async function until(fn, expected) {
   await page.screenshot({ path: `${SHOTS}/52-compartir.png` });
   await dlg().getByRole('button', { name: 'Cerrar' }).click();
 
-  // ---------- 1c. Notas: se ven siempre, pero solo van al WhatsApp si la residencia se elige ----------
+  // ---------- 1c. Notas: se ven en la ruta, pero nunca van al WhatsApp ----------
   ok(await page.locator('li[data-has-note]').count() === 0, 'sin notas: ninguna señal');
   await page.locator('li[data-residence="sacramento"] a').click();
   await page.getByLabel('Notas de Sacramento').fill('Recoger neveras vacías\nLlamar al llegar');
@@ -100,7 +100,8 @@ async function until(fn, expected) {
   await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
   await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
   const withNote = await dlg().getByLabel('Texto de la ruta').innerText();
-  ok(/\*1\. Sacramento\*\n📝 Recoger neveras vacías\n   Llamar al llegar\n\n\*2\. La Paz\* \(1\)/.test(withNote), 'WhatsApp: al elegirla sale con su nota completa');
+  ok(/\*1\. Sacramento\*\n_sin encargos_\n\n\*2\. La Paz\* \(1\)/.test(withNote), 'WhatsApp: al elegirla sale como parada, sin encargos');
+  ok(!/📝|↳|neveras|Llamar al llegar/.test(withNote), 'WhatsApp: no lleva ninguna nota');
   ok(/_2 encargos · 3 paradas_$/.test(withNote), 'WhatsApp: total con 3 paradas');
   await page.screenshot({ path: `${SHOTS}/53-compartir-nota.png` });
   await dlg().getByRole('button', { name: 'Cerrar' }).click();

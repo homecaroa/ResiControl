@@ -126,13 +126,12 @@ src/
   la ruta; las copias anteriores (sin ruta) se restauran con el orden por defecto.
 - **Enviar la ruta por WhatsApp** (botón en Ruta, solo si hay encargos): texto con formato de WhatsApp con
   las residencias que tienen encargos pendientes, en el orden de la ruta y numeradas como paradas (la
-  numeración cuenta solo esas paradas), y sus encargos (urgentes marcados, atrasadas con fecha, notas
-  de la tarea). Se ve antes de enviarlo; se envía con `wa.me/?text=` (WhatsApp elige el chat), se copia
+  numeración cuenta solo esas paradas), y sus encargos (urgentes marcados, atrasadas con fecha). Se ve antes de enviarlo; se envía con `wa.me/?text=` (WhatsApp elige el chat), se copia
   o se comparte con otras apps (Web Share, si el móvil lo ofrece). El texto solo sale del móvil al pulsar.
-- **Notas de residencia en la ruta y en el WhatsApp:** cada tarjeta de la ruta muestra la nota de la
-  residencia (📝, hasta 2 líneas) también tras marcarla como visitada. El mensaje incluye la nota completa
-  bajo cada parada, y una residencia con nota pero sin encargos también es parada. La nota no cambia el
-  color (que depende solo de los encargos).
+- **Notas de residencia en la ruta:** cada tarjeta de la ruta muestra la nota de la residencia (📝, hasta
+  2 líneas) también tras marcarla como visitada. La nota no cambia el color.
+- **El WhatsApp no lleva notas** (v0.9, decisión del usuario; revierte la v0.6): ni la de la residencia
+  ni las de los encargos. Son de uso personal y el texto sale del móvil.
   La ✕ junto a la nota la vacía desde la ruta con doble toque (el primero pide confirmación y caduca a
   los 3 s, como el borrado de tareas). Las notas no se borran solas.
 
@@ -140,9 +139,9 @@ src/
 
 Decisión del usuario: tener encargos o una nota **no** significa que se reparta. Se elige.
 - **Cada día empieza sin nada elegido.** En la Ruta, "Añadir" mete una residencia en el reparto de hoy;
-  "Quitar" la saca (y borra su visita). Se elige por residencia: van todos sus encargos y su nota.
+  "Quitar" la saca (y borra su visita). Se elige por residencia: van todos sus encargos.
 - **Solo las elegidas** tienen color (rojo por visitar, naranja visitada con encargos, verde repartida),
-  cuentan en el resumen y salen en el WhatsApp. Una elegida sin encargos ni nota sale como "sin encargos".
+  cuentan en el resumen y salen en el WhatsApp. Una elegida sin encargos sale como "sin encargos".
 - **Las no elegidas** se ven atenuadas (solo distintivo y nombre: el aviso "N encargos · hoy no" mantiene
   contraste) y su nota sigue visible.
 - **Datos:** `route.selected` (ids + fecha). Las rutas guardadas o copias de v0.7 no lo tienen: se conserva
