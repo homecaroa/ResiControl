@@ -55,7 +55,7 @@ export function RoutePage() {
   const { pendingByResidence } = useTaskViews();
   const visited = visitedToday(route, today);
   const selected = selectedToday(route, today);
-  const shareText = routeShareText(residences, tasks, selected, today, formatLongDate(new Date()));
+  const shareText = routeShareText(residences, tasks, selected, visited, today, formatLongDate(new Date()));
 
   const stops = residences.map((r) => {
     const pending = pendingByResidence.get(r.id) ?? 0;

@@ -14,12 +14,14 @@ export function residenceNote(notes: Readonly<Record<string, string>>, residence
  * Paradas = solo las residencias ELEGIDAS para el reparto de hoy, en el orden de la
  * ruta, con sus encargos pendientes. Tener encargos o nota no basta.
  * Sin notas (ni de la residencia ni de los encargos): el texto sale del móvil y
- * las notas son de uso personal. Devuelve null si no se ha elegido ninguna.
+ * las notas son de uso personal. Las paradas ya marcadas con ✓ (visitadas hoy)
+ * salen como entregadas. Devuelve null si no se ha elegido ninguna.
  */
 export function routeShareText(
   residences: readonly Residence[],
   tasks: readonly Task[],
   selected: ReadonlySet<string>,
+  visited: ReadonlySet<string>,
   today: DateKey,
   dateLabel: string,
 ): string | null {
@@ -27,18 +29,26 @@ export function routeShareText(
     .filter((r) => selected.has(r.id))
     .map((r) => ({
       r,
+      done: visited.has(r.id),
       items: tasks.filter((t) => t.residenceId === r.id && isPending(t)).sort(byDueDate),
     }));
   if (stops.length === 0) return null;
 
   const lines = [`🚚 *Ruta · ${dateLabel}*`, ''];
-  stops.forEach(({ r, items }, i) => {
-    lines.push(`*${i + 1}. ${r.name}*${items.length > 0 ? ` (${items.length})` : ''}`);
+  stops.forEach(({ r, done, items }, i) => {
+    if (done) {
+      const left = items.length > 0 ? `, ${items.length === 1 ? 'queda 1' : `quedan ${items.length}`}` : '';
+      lines.push(`✅ *${i + 1}. ${r.name}* · _entregado${left}_`);
+    } else {
+      lines.push(`*${i + 1}. ${r.name}*${items.length > 0 ? ` (${items.length})` : ''}`);
+    }
     for (const t of items) lines.push(taskLine(t, today));
     lines.push('');
   });
   const total = stops.reduce((n, s) => n + s.items.length, 0);
-  lines.push(`_${plural(total, 'encargo', 'encargos')} · ${plural(stops.length, 'parada', 'paradas')}_`);
+  const done = stops.filter((s) => s.done).length;
+  const doneText = done > 0 ? ` · ${done} ${done === 1 ? 'entregada' : 'entregadas'}` : '';
+  lines.push(`_${plural(total, 'encargo', 'encargos')} · ${plural(stops.length, 'parada', 'paradas')}${doneText}_`);
   return lines.join('\n');
 }
 

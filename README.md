@@ -130,6 +130,8 @@ src/
   o se comparte con otras apps (Web Share, si el móvil lo ofrece). El texto solo sale del móvil al pulsar.
 - **Notas de residencia en la ruta:** cada tarjeta de la ruta muestra la nota de la residencia (📝, hasta
   2 líneas) también tras marcarla como visitada. La nota no cambia el color.
+- **Entregadas en el WhatsApp** (v0.10): las paradas marcadas con ✓ salen con ✅ y "_entregado_"
+  (", queda N" si aún tienen encargos pendientes, que se siguen listando); el total suma "· N entregadas".
 - **El WhatsApp no lleva notas** (v0.9, decisión del usuario; revierte la v0.6): ni la de la residencia
   ni las de los encargos. Son de uso personal y el texto sale del móvil.
   La ✕ junto a la nota la vacía desde la ruta con doble toque (el primero pide confirmación y caduca a

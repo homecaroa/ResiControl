@@ -188,6 +188,12 @@ async function until(fn, expected) {
   await page.getByRole('button', { name: 'Visitada: La Paz' }).click();
   ok(await until(() => status('la-paz'), 'quedan'), 'La Paz visitada pero con pendiente: naranja');
   ok(await page.getByText('Todo repartido').count() === 0, 'sin "Todo repartido" mientras quede algo');
+  await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
+  const delivered = await dlg().getByLabel('Texto de la ruta').innerText();
+  ok(/✅ \*\d+\. Anide\* · _entregado_\n/.test(delivered), 'WhatsApp: la marcada con ✓ sale como entregada');
+  ok(/✅ \*\d+\. La Paz\* · _entregado, queda 1_\n• Batidos/.test(delivered), 'WhatsApp: entregada con algo pendiente lo dice');
+  ok(/· 2 entregadas_$/.test(delivered), 'WhatsApp: total de entregadas');
+  await dlg().getByRole('button', { name: 'Cerrar' }).click();
   await page.locator('li[data-residence="la-paz"] a').first().click();
   await page.getByRole('checkbox', { name: 'Completar: Batidos La Paz' }).click();
   await open('residencias');
