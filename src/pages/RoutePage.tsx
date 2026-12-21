@@ -38,11 +38,11 @@ const STYLE: Record<StopStatus, { card: string; text: string; check: string }> =
 function statusText(status: StopStatus, pending: number): string {
   switch (status) {
     case 'repartir':
-      return pending > 0 ? `Por repartir · ${plural(pending, 'pendiente', 'pendientes')}` : 'Por visitar';
+      return pending > 0 ? `Por repartir · ${plural(pending, 'pendiente', 'pendientes')}` : 'Por entregar';
     case 'quedan':
-      return `Visitada · ${pending === 1 ? 'queda 1' : `quedan ${pending}`}`;
+      return `Entregado · ${pending === 1 ? 'queda 1' : `quedan ${pending}`}`;
     case 'hecha':
-      return 'Repartida';
+      return 'Entregado';
     case 'fuera':
       return pending > 0 ? `${plural(pending, 'encargo', 'encargos')} · hoy no` : 'Hoy no';
   }
@@ -114,7 +114,7 @@ export function RoutePage() {
         {sharing && shareText && <ShareRouteSheet text={shareText} onClose={() => setSharing(false)} />}
         <p className="text-sm text-muted">
           Pulsa <strong>Añadir</strong> en las residencias que vas a repartir hoy y marca{' '}
-          <Check className="inline size-4 align-text-bottom" aria-hidden /> al pasar por cada una. Arrastra{' '}
+          <Check className="inline size-4 align-text-bottom" aria-hidden /> al entregar en cada una. Arrastra{' '}
           <GripVertical className="inline size-4 align-text-bottom" aria-hidden /> para ordenar. El reparto se vacía cada día.
         </p>
 
@@ -221,7 +221,7 @@ function Stop({
                 type="button"
                 onClick={() => toggleVisited(r.id)}
                 aria-pressed={visited}
-                aria-label={`Visitada: ${r.name}`}
+                aria-label={`Entregado: ${r.name}`}
                 className={`grid size-12 place-items-center rounded-full transition active:scale-90 ${st.check}`}
               >
                 <Check className="size-6" strokeWidth={3} />

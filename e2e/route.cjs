@@ -46,7 +46,7 @@ async function until(fn, expected) {
   ok(await page.locator('li[data-residence="anide"]').innerText().then((t) => /1 encargo · hoy no/.test(t)), 'no elegida con encargos: "1 encargo · hoy no"');
   ok(await page.getByText('Elige qué repartes hoy').count() === 1, 'resumen: pide elegir');
   ok(await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).count() === 0, 'sin nada elegido: no se ofrece enviar');
-  ok(await page.getByRole('button', { name: 'Visitada: Anide' }).count() === 0, 'sin elegir: no se puede marcar la visita');
+  ok(await page.getByRole('button', { name: 'Entregado: Anide' }).count() === 0, 'sin elegir: no se puede marcar la visita');
   // Tailwind 4 usa colores oklch: se comprueba que haya un anillo de 3px con color (no transparente).
   const ringOf = (id) => page.locator(`li[data-residence="${id}"] > div`).evaluate((el) => getComputedStyle(el).boxShadow);
   const hasRing = (r) => /(oklch|rgb)\([^)]*\) 0px 0px 0px 3px/.test(r) && !/rgba\(0, 0, 0, 0\) 0px 0px 0px 3px/.test(r);
@@ -94,10 +94,10 @@ async function until(fn, expected) {
 
   await page.getByRole('button', { name: 'Añadir Sacramento al reparto de hoy' }).click();
   ok(await until(() => status('sacramento'), 'repartir'), 'elegida sin encargos: hay que pasar igual ("repartir")');
-  ok(await sac.innerText().then((t) => /Por visitar/.test(t)), 'texto "Por visitar"');
-  await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
+  ok(await sac.innerText().then((t) => /Por entregar/.test(t)), 'texto "Por entregar"');
+  await page.getByRole('button', { name: 'Entregado: Sacramento' }).click();
   ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: sigue visible al marcar la visita');
-  await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
+  await page.getByRole('button', { name: 'Entregado: Sacramento' }).click();
   await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
   const withNote = await dlg().getByLabel('Texto de la ruta').innerText();
   ok(/\*1\. Sacramento\*\n\n\*2\. La Paz\* \(1\)/.test(withNote), 'WhatsApp: al elegirla sale como parada, solo el nombre');
@@ -169,12 +169,13 @@ async function until(fn, expected) {
 
   // ---------- 6. Marcar visitadas ----------
   await open('residencias');
-  await page.getByRole('button', { name: 'Visitada: Anide' }).click();
+  await page.getByRole('button', { name: 'Entregado: Anide' }).click();
   ok(await until(() => status('anide'), 'quedan'), 'visitada con pendientes: aviso "quedan" (naranja)');
-  ok(await page.locator('li[data-residence="anide"]').innerText().then((t) => /Visitada · queda 1/.test(t)), 'texto "Visitada · queda 1"');
+  ok(await page.locator('li[data-residence="anide"]').innerText().then((t) => /Entregado · queda 1/.test(t)), 'texto "Entregado · queda 1"');
   await page.getByRole('button', { name: 'Añadir Sacramento al reparto de hoy' }).click();
-  await page.getByRole('button', { name: 'Visitada: Sacramento' }).click();
+  await page.getByRole('button', { name: 'Entregado: Sacramento' }).click();
   ok(await until(() => status('sacramento'), 'hecha'), 'elegida, visitada y sin pendientes: "hecha" (verde)');
+  ok(await page.locator('li[data-residence="sacramento"]').innerText().then((t) => /Entregado/.test(t) && !/Visitada|Repartida/.test(t)), 'texto "Entregado"');
   await page.getByRole('button', { name: 'Quitar Sacramento del reparto de hoy' }).click();
   ok(await until(() => status('sacramento'), 'fuera'), 'quitar una visitada la saca del reparto');
   await page.getByRole('button', { name: 'Añadir Sacramento al reparto de hoy' }).click();
@@ -185,7 +186,7 @@ async function until(fn, expected) {
   await page.getByRole('checkbox', { name: 'Completar: Bolsas Anide' }).click();
   await open('residencias');
   ok(await until(() => status('anide'), 'hecha'), 'al completar sus tareas la visitada pasa a verde');
-  await page.getByRole('button', { name: 'Visitada: La Paz' }).click();
+  await page.getByRole('button', { name: 'Entregado: La Paz' }).click();
   ok(await until(() => status('la-paz'), 'quedan'), 'La Paz visitada pero con pendiente: naranja');
   ok(await page.getByText('Todo repartido').count() === 0, 'sin "Todo repartido" mientras quede algo');
   await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
@@ -240,7 +241,7 @@ async function until(fn, expected) {
   await p.goto(BASE + '#/residencias'); await p.waitForSelector('li[data-residence]');
   await keyMove(p, 'El Pilar', 'ArrowUp', 6);
   await p.getByRole('button', { name: 'Añadir El Pilar al reparto de hoy' }).click();
-  await p.getByRole('button', { name: 'Visitada: El Pilar' }).click();
+  await p.getByRole('button', { name: 'Entregado: El Pilar' }).click();
   const st = () => p.locator('li[data-residence="el-pilar"]').getAttribute('data-status');
   ok(await until(st, 'quedan'), 'antes de medianoche: El Pilar elegida y visitada');
   await p.clock.fastForward('10:00'); // 00:05
