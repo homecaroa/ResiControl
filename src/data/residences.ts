@@ -1,6 +1,6 @@
 import type { Residence } from '../domain/types';
 
-/** Residencias atendidas. El orden define el orden de presentación. */
+/** Residencias y puntos de entrega atendidos. El orden define el orden de presentación. */
 export const RESIDENCES: readonly Residence[] = [
   { id: 'sacramento', name: 'Sacramento', short: 'SA', color: { soft: '#ffe4e6', strong: '#fb7185', ink: '#9f1239' } },
   { id: 'la-paz', name: 'La Paz', short: 'LP', color: { soft: '#e0f2fe', strong: '#38bdf8', ink: '#075985' } },
@@ -11,6 +11,7 @@ export const RESIDENCES: readonly Residence[] = [
   { id: 'el-pilar', name: 'El Pilar', short: 'EP', color: { soft: '#ede9fe', strong: '#a78bfa', ink: '#5b21b6' } },
   { id: 'la-salud', name: 'La Salud', short: 'LS', color: { soft: '#ccfbf1', strong: '#2dd4bf', ink: '#115e59' } },
   { id: 'centro-querer', name: 'Centro Querer', short: 'CQ', color: { soft: '#ffedd5', strong: '#fb923c', ink: '#9a3412' } },
+  { id: 'casa-antonio-jefe', name: 'Casa Antonio Jefe', short: 'AJ', color: { soft: '#ecfccb', strong: '#a3e635', ink: '#3f6212' } },
 ];
 
 const byId = new Map(RESIDENCES.map((r) => [r.id, r]));

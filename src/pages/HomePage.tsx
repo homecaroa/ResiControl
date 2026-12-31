@@ -57,7 +57,8 @@ export function HomePage() {
             </Link>
           }
         >
-          <div className="grid grid-cols-3 gap-2.5">
+          {/* Si la última queda sola en su fila, ocupa la fila entera (nombre completo). */}
+          <div className="grid grid-cols-3 gap-2.5 [&>*:last-child:nth-child(3n+1)]:col-span-3">
             {residences.map((r) => (
               <ResidenceTile key={r.id} residence={r} pending={pendingByResidence.get(r.id) ?? 0} />
             ))}

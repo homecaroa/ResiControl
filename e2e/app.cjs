@@ -3,7 +3,7 @@
 const { chromium, devices } = require('playwright');
 const SHOTS = process.env.SHOTS ?? require('os').tmpdir();
 const BASE = process.env.BASE ?? 'http://localhost:4173/';
-const RES = ['Sacramento', 'La Paz', 'Tulipanes', 'Anide', 'San Miguel', 'Pino Grande', 'El Pilar', 'La Salud', 'Centro Querer'];
+const RES = ['Sacramento', 'La Paz', 'Tulipanes', 'Anide', 'San Miguel', 'Pino Grande', 'El Pilar', 'La Salud', 'Centro Querer', 'Casa Antonio Jefe'];
 const results = []; const ok = (c, m) => results.push((c ? 'PASS ' : 'FAIL ') + m);
 // Reintenta hasta 3 s: la generación y los renders ocurren tras la acción.
 async function until(fn, expected) {

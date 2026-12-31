@@ -23,6 +23,11 @@ describe('orden de la ruta', () => {
       ...DEFAULT.filter((x) => x !== 'la-salud' && x !== 'anide'),
     ]);
   });
+
+  it('un punto nuevo (Casa Antonio Jefe) aparece al final de una ruta ya ordenada', () => {
+    const saved = DEFAULT.filter((x) => x !== 'casa-antonio-jefe').reverse();
+    expect(ids(saved)).toEqual([...saved, 'casa-antonio-jefe']);
+  });
 });
 
 describe('visitadas del día', () => {

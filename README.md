@@ -1,6 +1,6 @@
 # ResiControl
 
-PWA móvil (Android) para las tareas logísticas de las 9 residencias atendidas por la farmacia.
+PWA móvil (Android) para las tareas logísticas de las 9 residencias (y otros puntos de entrega, como Casa Antonio Jefe) atendidas por la farmacia.
 Sin backend, sin cuentas, sin datos de residentes.
 
 ## Comandos
@@ -43,7 +43,7 @@ la app, y la base de datos local guarda las tareas. Cada dispositivo tiene sus p
 ```
 src/
   domain/types.ts         Modelo: Residence, Category, Task (solo del día en que se crea)
-  data/                   Catálogos fijos: 9 residencias (color + código) y 7 categorías (icono)
+  data/                   Catálogos fijos: residencias/puntos de entrega (color + código) y 7 categorías (icono)
   domain/taskOps.ts       Estados, historial y edición de tareas (puro)
   domain/retention.ts     Historial de un mes: qué tareas terminadas caducan (puro)
   domain/route.ts         Ruta: orden de residencias, visitadas del día y estado de cada parada (puro)

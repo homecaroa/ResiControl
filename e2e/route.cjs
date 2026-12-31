@@ -3,7 +3,7 @@
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE ?? 'http://localhost:4173/';
 const SHOTS = process.env.SHOTS ?? require('os').tmpdir();
-const DEFAULT = ['sacramento', 'la-paz', 'tulipanes', 'anide', 'san-miguel', 'pino-grande', 'el-pilar', 'la-salud', 'centro-querer'];
+const DEFAULT = ['sacramento', 'la-paz', 'tulipanes', 'anide', 'san-miguel', 'pino-grande', 'el-pilar', 'la-salud', 'centro-querer', 'casa-antonio-jefe'];
 const results = []; const ok = (c, m) => results.push((c ? 'PASS ' : 'FAIL ') + m);
 async function until(fn, expected) {
   let last;
@@ -109,7 +109,7 @@ async function until(fn, expected) {
   await page.getByRole('button', { name: 'Quitar Sacramento del reparto de hoy' }).click();
   ok(await until(() => status('sacramento'), 'fuera'), 'quitar del reparto');
 
-  // ---------- 2. Arrastrar con ratón: Centro Querer (9.º) al principio ----------
+  // ---------- 2. Arrastrar con ratón: Centro Querer (9.º de 10) al principio ----------
   const from = await box(handle('Centro Querer'));
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
@@ -120,7 +120,7 @@ async function until(fn, expected) {
     if (first.y > 0) break;
   }
   await page.mouse.up();
-  ok(await until(order, ['centro-querer', ...DEFAULT.slice(0, 8)]), 'arrastrar con ratón: Centro Querer pasa a la 1.ª posición');
+  ok(await until(order, ['centro-querer', ...DEFAULT.slice(0, 8), 'casa-antonio-jefe']), 'arrastrar con ratón: Centro Querer pasa a la 1.ª posición');
 
   // ---------- 3. Arrastrar con el dedo (eventos táctiles reales) ----------
   const cdp = await ctx.newCDPSession(page);
@@ -132,7 +132,7 @@ async function until(fn, expected) {
   await touch('touchStart', x, a.y + a.height / 2);
   for (let y = a.y + a.height / 2; y <= target.y + target.height / 2 + 4; y += 8) await touch('touchMove', x, y);
   await touch('touchEnd', x, target.y + target.height / 2);
-  ok(await until(order, ['centro-querer', 'la-paz', 'tulipanes', 'sacramento', ...DEFAULT.slice(3, 8)]), 'arrastrar con el dedo: Sacramento baja 2 puestos');
+  ok(await until(order, ['centro-querer', 'la-paz', 'tulipanes', 'sacramento', ...DEFAULT.slice(3, 8), 'casa-antonio-jefe']), 'arrastrar con el dedo: Sacramento baja 2 puestos');
 
   // Deslizar el dedo fuera del asa hace scroll, no mueve nada
   const before = await order();
@@ -156,7 +156,7 @@ async function until(fn, expected) {
     await pg.keyboard.press('Space');
   }
   await keyMove(page, 'Centro Querer', 'ArrowDown', 2);
-  ok(await until(order, ['la-paz', 'centro-querer', 'tulipanes', 'sacramento', ...DEFAULT.slice(3, 8)]), 'teclado: espacio + flecha mueve una posición');
+  ok(await until(order, ['la-paz', 'centro-querer', 'tulipanes', 'sacramento', ...DEFAULT.slice(3, 8), 'casa-antonio-jefe']), 'teclado: espacio + flecha mueve una posición');
   const finalOrder = await order();
 
   // ---------- 5. El orden se usa en toda la app ----------

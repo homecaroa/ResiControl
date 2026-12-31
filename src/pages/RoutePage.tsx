@@ -204,7 +204,7 @@ function Stop({
             </span>
             <span className="min-w-0">
               <span
-                className={`block truncate text-lg font-extrabold ${inRoute ? '' : 'opacity-60'}`}
+                className={`line-clamp-2 break-words text-lg font-extrabold leading-tight ${inRoute ? '' : 'opacity-60'}`}
                 style={{ color: r.color.ink }}
               >
                 {r.name}
