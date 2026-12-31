@@ -85,7 +85,7 @@ async function until(fn, expected) {
   const sac = page.locator('li[data-residence="sacramento"]');
   ok(await until(() => sac.getAttribute('data-has-note'), 'true'), 'nota: señal en la tarjeta aunque no esté elegida');
   ok(await sac.innerText().then((t) => /Recoger neveras vacías/.test(t)), 'nota: se ve el texto de la nota (recortado a 2 líneas)');
-  ok(await sac.locator('.line-clamp-2').count() === 1, 'nota: limitada a 2 líneas');
+  ok(await sac.locator('.bg-amber-100 .line-clamp-2').count() === 1, 'nota: limitada a 2 líneas');
   ok(await status('sacramento') === 'fuera', 'una nota NO elige la residencia');
   await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
   const noSac = await dlg().getByLabel('Texto de la ruta').innerText();
