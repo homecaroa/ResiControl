@@ -29,7 +29,7 @@ import { useData } from '../store/DataContext';
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 const STYLE: Record<StopStatus, { card: string; text: string; check: string }> = {
-  repartir: { card: 'bg-white ring-[3px] ring-red-500', text: 'text-red-700', check: 'border-2 border-slate-300 bg-white text-transparent' },
+  repartir: { card: 'bg-white ring-[3px] ring-red-500', text: 'text-red-700', check: 'border-2 border-slate-300 bg-white text-slate-300' },
   quedan: { card: 'bg-orange-50 ring-[3px] ring-orange-500', text: 'text-orange-800', check: 'bg-orange-500 text-white' },
   hecha: { card: 'bg-emerald-50 ring-2 ring-emerald-500', text: 'text-emerald-800', check: 'bg-emerald-600 text-white' },
   fuera: { card: 'bg-white/60 shadow-none', text: 'text-muted', check: '' },
@@ -114,7 +114,8 @@ export function RoutePage() {
         {sharing && shareText && <ShareRouteSheet text={shareText} onClose={() => setSharing(false)} />}
         <p className="text-sm text-muted">
           Pulsa <strong>Añadir</strong> en las residencias que vas a repartir hoy y marca{' '}
-          <Check className="inline size-4 align-text-bottom" aria-hidden /> al entregar en cada una. Arrastra{' '}
+          <Check className="inline size-4 align-text-bottom" aria-hidden /> al entregar en cada una;{' '}
+          <X className="inline size-4 align-text-bottom" aria-hidden /> la quita del reparto sin marcarla. Arrastra{' '}
           <GripVertical className="inline size-4 align-text-bottom" aria-hidden /> para ordenar. El reparto se vacía cada día.
         </p>
 
@@ -185,16 +186,16 @@ function Stop({
             {...attributes}
             {...listeners}
             aria-label={`Mover ${r.name} (posición ${index + 1})`}
-            className="grid h-12 w-9 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-400 active:cursor-grabbing"
+            className="grid h-12 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-400 active:cursor-grabbing"
           >
             <GripVertical className="size-5" />
           </button>
           <Link
             to={`/residencias/${r.id}`}
-            className="flex min-w-0 flex-1 items-center gap-3 py-1"
+            className="flex min-w-0 flex-1 items-center gap-2 py-1"
           >
             <span className={`relative ${inRoute ? '' : 'opacity-50'}`}>
-              <ResidenceBadge residence={r} size={46} />
+              <ResidenceBadge residence={r} size={40} />
               <span
                 aria-hidden
                 className="absolute -left-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-800 text-[0.7rem] font-extrabold text-white"
@@ -216,23 +217,31 @@ function Stop({
             </span>
           </Link>
           {inRoute ? (
-            <div className="flex shrink-0 flex-col items-center">
+            // ✕ (quitar) y ✓ (entregado) separados, con el rótulo dentro del botón del ✓: antes el
+            // texto "Quitar" pegado bajo el ✓ parecía ser del círculo y se marcaba entregado sin querer.
+            <div className="flex shrink-0 items-start">
+              <button
+                type="button"
+                onClick={() => toggleSelected(r.id)}
+                aria-label={`Quitar ${r.name} del reparto de hoy`}
+                title="Quitar del reparto de hoy"
+                className="grid size-10 place-items-center rounded-full text-slate-500 transition active:scale-90 active:bg-slate-100"
+              >
+                <span className="grid size-8 place-items-center rounded-full bg-slate-100">
+                  <X className="size-4" strokeWidth={2.5} />
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => toggleVisited(r.id)}
                 aria-pressed={visited}
                 aria-label={`Entregado: ${r.name}`}
-                className={`grid size-12 place-items-center rounded-full transition active:scale-90 ${st.check}`}
+                className={`flex w-14 flex-col items-center gap-0.5 rounded-xl transition active:scale-90 ${st.text}`}
               >
-                <Check className="size-6" strokeWidth={3} />
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleSelected(r.id)}
-                aria-label={`Quitar ${r.name} del reparto de hoy`}
-                className="h-7 px-2 text-xs font-semibold text-muted underline-offset-2 active:underline"
-              >
-                Quitar
+                <span className={`grid size-12 place-items-center rounded-full ${st.check}`}>
+                  <Check className="size-6" strokeWidth={3} />
+                </span>
+                <span className="text-[0.7rem] font-bold">{visited ? 'Entregado' : 'Entregar'}</span>
               </button>
             </div>
           ) : (

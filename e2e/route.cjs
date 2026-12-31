@@ -176,10 +176,24 @@ async function until(fn, expected) {
   await page.getByRole('button', { name: 'Entregado: Sacramento' }).click();
   ok(await until(() => status('sacramento'), 'hecha'), 'elegida, visitada y sin pendientes: "hecha" (verde)');
   ok(await page.locator('li[data-residence="sacramento"]').innerText().then((t) => /Entregado/.test(t) && !/Visitada|Repartida/.test(t)), 'texto "Entregado"');
+  {
+    const q = await box(page.getByRole('button', { name: 'Quitar Sacramento del reparto de hoy' }));
+    const c = await box(page.getByRole('button', { name: 'Entregado: Sacramento' }));
+    ok(q.width >= 40 && q.height >= 40, `✕ quitar con tamaño táctil (${Math.round(q.width)}×${Math.round(q.height)})`);
+    ok(q.x + q.width <= c.x && !(q.y > c.y + c.height), '✕ quitar y ✓ entregado son botones separados, sin solaparse');
+  }
   await page.getByRole('button', { name: 'Quitar Sacramento del reparto de hoy' }).click();
   ok(await until(() => status('sacramento'), 'fuera'), 'quitar una visitada la saca del reparto');
+  await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
+  const afterRemove = await dlg().getByLabel('Texto de la ruta').innerText();
+  ok(!/Sacramento/.test(afterRemove), 'WhatsApp: quitada tras marcarla entregada, ya no sale (ni como entregada)');
+  await dlg().getByRole('button', { name: 'Cerrar' }).click();
   await page.getByRole('button', { name: 'Añadir Sacramento al reparto de hoy' }).click();
   ok(await until(() => status('sacramento'), 'repartir'), 'volver a añadirla empieza sin visitar');
+  await page.getByRole('button', { name: 'Enviar la ruta de hoy' }).click();
+  const readded = await dlg().getByLabel('Texto de la ruta').innerText();
+  ok(/^\*\d+\. Sacramento\*$/m.test(readded) && !/✅ \*\d+\. Sacramento/.test(readded), 'WhatsApp: vuelta a añadir, sale sin entregar');
+  await dlg().getByRole('button', { name: 'Cerrar' }).click();
   await page.getByRole('button', { name: 'Quitar Sacramento del reparto de hoy' }).click();
   // Completar la tarea de Anide desde su ficha → pasa a verde
   await page.locator('li[data-residence="anide"] a').first().click();

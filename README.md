@@ -132,6 +132,9 @@ src/
   2 líneas) también tras marcarla como visitada. La nota no cambia el color.
 - **"Entregado" en la app** (v0.10.1, decisión del usuario): el ✓ y los estados dicen "Entregado"
   ("Entregado · queda N" en naranja), "Por entregar" si no tiene encargos, igual que el WhatsApp.
+- **✕ Quitar y ✓ Entregado separados** (v0.11.1): antes "Quitar" era un texto pequeño pegado bajo el ✓
+  y parecía su rótulo, así que se marcaba entregado sin querer. Ahora ✕ es un botón propio (40 px) a la
+  izquierda y el rótulo "Entregar/Entregado" va dentro del botón del ✓.
 - **Entregadas en el WhatsApp** (v0.10): las paradas marcadas con ✓ salen con ✅ y "_entregado_"
   (", queda N" si aún tienen encargos pendientes, que se siguen listando); el total suma "· N entregadas".
 - **El WhatsApp no lleva notas** (v0.9, decisión del usuario; revierte la v0.6): ni la de la residencia
